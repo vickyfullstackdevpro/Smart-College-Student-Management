@@ -21,117 +21,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
-
-// --- MOCK DATA ---
-const MOCK_PRINCIPAL: Principal & { password?: string } = {
-  id: 'p1', name: 'Dr. Principal', role: UserRole.PRINCIPAL, username: 'principal', password: 'password@mit', aiScore: 100, academicScore: 100
-};
-
-const generateDemoStudents = (): Student[] => {
-  const students: Student[] = [];
-  const departments = Object.values(Department);
-  const years = ['I Year', 'II Year', 'III Year', 'IV Year'];
-  const sections = Object.values(Section);
-
-  let idCounter = 1;
-  departments.forEach(dept => {
-    years.forEach(year => {
-      sections.forEach(section => {
-        for (let i = 1; i <= 2; i++) {
-          const id = `s${idCounter++}`;
-          students.push({
-            id,
-            name: `Student ${idCounter} (${dept})`,
-            role: UserRole.STUDENT,
-            department: dept,
-            section: section,
-            collegeClass: year,
-            regNo: `REG${1000 + idCounter}`,
-            dob: '01012000',
-            rollNo: `${dept.substring(0, 2)}${idCounter}`,
-            college: 'Mahendra Engineering College',
-            email: `student${idCounter}@example.com`,
-            phone: `98765432${idCounter.toString().padStart(2, '0')}`,
-            gender: idCounter % 2 === 0 ? Gender.MALE : Gender.FEMALE,
-            residentialStatus: idCounter % 3 === 0 ? ResidentialStatus.HOSTELER : ResidentialStatus.DAY_SCHOLAR,
-            performanceScore: Math.floor(Math.random() * 40) + 60,
-            attendance: Math.floor(Math.random() * 20) + 80,
-            aiScore: 100,
-            academicScore: 100,
-            bio: 'I am a dedicated student pursuing my degree with passion.',
-            fees: [
-              { id: 'f1', description: 'Tuition Fee', amount: 55000, status: 'Paid' as const, date: '2023-08-15' },
-              ...(idCounter % 3 === 0 
-                ? [{ id: 'f2', description: 'Hostel Fee', amount: 45000, status: 'Pending' as const }] 
-                : [{ id: 'f3', description: 'Bus Fee', amount: 15000, status: 'Paid' as const, date: '2023-09-01' }]
-              ),
-              { id: 'f4', description: 'Training Fee', amount: 5000, status: 'Pending' as const },
-              { id: 'f5', description: 'Breakage Fee', amount: 500, status: 'Pending' as const },
-              { id: 'f6', description: 'Fine', amount: 200, status: 'Pending' as const }
-            ],
-            documents: [
-              { id: 'd1', name: '10th Marksheet', type: 'PDF', url: '#' },
-              { id: 'd2', name: '12th Marksheet', type: 'PDF', url: '#' },
-              { id: 'd3', name: 'Transfer Certificate', type: 'PDF', url: '#' }
-            ],
-            results: [
-              { id: 'r1', semester: 'Semester 1', gpa: 8.5, subjects: [{ name: 'Maths', grade: 'A', marks: 85 }, { name: 'Physics', grade: 'A+', marks: 92 }] },
-              { id: 'r2', semester: 'Semester 2', gpa: 8.2, subjects: [{ name: 'Programming', grade: 'A', marks: 88 }, { name: 'Chemistry', grade: 'B+', marks: 78 }] }
-            ],
-            internalMarks: [
-              { subject: 'Data Structures', marks: 45, total: 50 },
-              { subject: 'Operating Systems', marks: 38, total: 50 }
-            ],
-            attendanceHistory: [
-              { date: '2023-10-01', status: 'Present' },
-              { date: '2023-10-02', status: 'Absent' }
-            ]
-          });
-        }
-      });
-    });
-  });
-  return students;
-};
-
-const MOCK_STUDENTS: Student[] = generateDemoStudents();
-
-const MOCK_FACULTY: (Faculty & { password?: string, email?: string, phone?: string, gender?: Gender })[] = [
-  { id: 'f1', name: 'Dr. A. Sharma', role: UserRole.FACULTY, username: 'admin', password: 'admin', facultyRole: FacultyRole.HOD, department: Department.CSE, bio: 'HOD of CSE Department with 20 years of experience.', gender: Gender.MALE, aiScore: 100, academicScore: 100 },
-  { id: 'f2', name: 'Vicky', role: UserRole.FACULTY, username: 'Vicky', password: 'vicky@2007', facultyRole: FacultyRole.ASSISTANT_PROFESSOR, department: Department.CSE, bio: 'Assistant Professor specializing in AI and Machine Learning.', gender: Gender.MALE, aiScore: 100, academicScore: 100 },
-  { id: 'f3', name: 'Prof. J. Smith', role: UserRole.FACULTY, username: 'jsmith', password: 'password123', facultyRole: FacultyRole.PROFESSOR, department: Department.ECE, bio: 'Professor in ECE with a focus on Embedded Systems.', gender: Gender.MALE, aiScore: 100, academicScore: 100 },
-  { id: 'f4', name: 'CSE HOD', role: UserRole.FACULTY, username: 'csehod', password: 'cse@hod', facultyRole: FacultyRole.HOD, department: Department.CSE, bio: 'HOD of CSE Department.', gender: Gender.MALE, aiScore: 100, academicScore: 100 },
-  { id: 'f5', name: 'CSE Professor', role: UserRole.FACULTY, username: 'csef1', password: 'cse@f1', facultyRole: FacultyRole.PROFESSOR, department: Department.CSE, bio: 'Professor in CSE Department.', gender: Gender.MALE, aiScore: 100, academicScore: 100 },
-  { id: 'f_ashok', name: 'Ashok', role: UserRole.FACULTY, username: 'aksir', password: 'ak@sir', email: '1234@gmail.com', department: Department.CSE, facultyRole: FacultyRole.PROFESSOR, phone: '1234567890', bio: 'Professor in CSE Department.', gender: Gender.MALE, aiScore: 100, academicScore: 100 },
-  { id: 'f_warden', name: 'Hostel Warden', role: UserRole.FACULTY, username: 'warden', password: 'warden', department: Department.CSE, facultyRole: FacultyRole.WARDEN, bio: 'Hostel Warden responsible for student outpasses.', gender: Gender.MALE, aiScore: 100, academicScore: 100 },
-  { id: 'f_office', name: 'Office Admin', role: UserRole.FACULTY, username: 'office', password: 'office', department: Department.CSE, facultyRole: FacultyRole.OFFICE, bio: 'Office Administrator managing fees and records.', gender: Gender.FEMALE, aiScore: 100, academicScore: 100 }
-];
-
-const MOCK_SUBMISSIONS: Submission[] = [
-  { id: 'sub1', studentId: 's1', title: 'AI Ethics Paper', type: 'Assignment', date: '2023-10-10', fileName: 'ethics.pdf' },
-  { id: 'sub2', studentId: 's1', title: 'Smart Home IoT', type: 'Project', date: '2023-11-05', fileName: 'iot_code.zip' }
-];
-
-const MOCK_SUBJECTS: Subject[] = [
-  { id: 'sub1', name: 'Data Structures', code: 'CS101', department: Department.CSE, semester: 'Semester 3' },
-  { id: 'sub2', name: 'Operating Systems', code: 'CS102', department: Department.CSE, semester: 'Semester 4' },
-  { id: 'sub3', name: 'Database Management', code: 'CS103', department: Department.CSE, semester: 'Semester 4' }
-];
-
-const MOCK_MAPPINGS: FacultyClassMapping[] = [
-  { id: 'm1', facultyId: 'f2', subjectId: 'sub1', department: Department.CSE, collegeClass: 'II Year', section: Section.A },
-  { id: 'm2', facultyId: 'f2', subjectId: 'sub2', department: Department.CSE, collegeClass: 'II Year', section: Section.A },
-  { id: 'm3', facultyId: 'f1', subjectId: 'sub1', department: Department.CSE, collegeClass: 'I Year', section: Section.A },
-  { id: 'm4', facultyId: 'f1', subjectId: 'sub3', department: Department.CSE, collegeClass: 'III Year', section: Section.B }
-];
-
-const MOCK_STUDENT_SUBJECTS: StudentSubject[] = [
-  { id: 'ss1', studentId: 's1', subjectId: 'sub1', subjectName: 'Data Structures', isArrear: false, type: PaperType.CURRENT, noDueStatus: NoDueStatus.PENDING },
-  { id: 'ss2', studentId: 's1', subjectId: 'sub2', subjectName: 'Operating Systems', isArrear: true, type: PaperType.ARREAR, noDueStatus: NoDueStatus.PENDING },
-  { id: 'ss3', studentId: 's1', subjectId: 'sub3', subjectName: 'Database Management', isArrear: false, type: PaperType.CURRENT, noDueStatus: NoDueStatus.PENDING }
-];
-
-const MOCK_HALL_TICKETS: HallTicketRequest[] = [];
+import { supabase } from './supabase';
 
 // --- COMPONENTS ---
 
@@ -197,21 +87,25 @@ const Login = ({ onLogin, facultyList, studentList, principal, onRequestSignup, 
     setLoading(true);
 
     try {
-      // Fallback to Mock Data
       if (role === UserRole.PRINCIPAL) {
-        if (principal.username === id && (principal as any).password === password) {
-          onLogin(principal);
-        } else {
-          setError('Invalid Principal credentials');
-        }
+        const { data, error } = await supabase.from('principal').select('*').eq('username', id).eq('password_hash', password).single();
+        if (data) onLogin({ ...data, id: data.id, name: data.name, role: data.role });
+        else setError('Invalid Principal credentials');
       } else if (role === UserRole.FACULTY) {
-        const faculty = facultyList.find(f => f.username === id && f.password === password);
-        if (faculty) onLogin(faculty);
+        const { data, error } = await supabase.from('faculty').select('*').eq('username', id).eq('password_hash', password).single();
+        if (data) onLogin({ ...data, id: data.id, name: data.name, role: data.role, facultyRole: data.faculty_role });
         else setError('Invalid Faculty credentials');
       } else {
-        const student = studentList.find(s => s.rollNo === id && s.dob === password);
-        if (student) onLogin(student);
-        else setError('Invalid Student credentials (ID: Roll number, Pass: DOB)');
+        const { data, error } = await supabase.from('students').select('*').eq('reg_no', id).single();
+        if (data) {
+          if (data.dob && data.dob.replace(/-/g, '') === password) {
+             onLogin({ ...data, id: data.id, name: data.name, role: data.role, regNo: data.reg_no, rollNo: data.roll_no, collegeClass: data.college_class, residentialStatus: data.residential_status, performanceScore: data.performance_score });
+          } else {
+             setError('Invalid Student password (DOB: DDMMYYYY)');
+          }
+        } else {
+          setError('Invalid Student ID');
+        }
       }
     } catch (err: any) {
       setError(err.message || 'Login failed');
@@ -219,6 +113,7 @@ const Login = ({ onLogin, facultyList, studentList, principal, onRequestSignup, 
       setLoading(false);
     }
   };
+
 
   const handleSignUp = (e: React.FormEvent) => {
     e.preventDefault();
@@ -268,41 +163,47 @@ const Login = ({ onLogin, facultyList, studentList, principal, onRequestSignup, 
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-900 to-blue-800 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
-        <div className="bg-blue-600 p-6 text-center">
-          <h1 className="text-2xl font-bold text-white">Mahendra Analytics</h1>
-          <p className="text-blue-100 mt-1">Student Management Portal</p>
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <motion.div 
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="bg-white rounded-3xl shadow-float w-full max-w-md overflow-hidden border border-slate-100"
+      >
+        <div className="bg-primary-600 p-8 text-center relative overflow-hidden">
+          <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary-500 rounded-full blur-3xl opacity-50"></div>
+          <div className="absolute -left-10 -bottom-10 w-32 h-32 bg-primary-700 rounded-full blur-3xl opacity-50"></div>
+          <h1 className="text-3xl font-bold text-white relative z-10 tracking-tight">Mahendra Analytics</h1>
+          <p className="text-primary-100 mt-2 font-medium relative z-10">Student Management Portal</p>
         </div>
         
         <div className="p-8">
           {/* Sign In / Sign Up Toggle */}
-          <div className="flex justify-center mb-6 border-b">
-             <button onClick={() => { setIsSignUp(false); setError(''); setSuccessMsg(''); }} className={`pb-2 px-4 font-bold ${!isSignUp ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-400'}`}>Sign In</button>
-             <button onClick={() => { setIsSignUp(true); setError(''); setSuccessMsg(''); setRole(UserRole.STUDENT); }} className={`pb-2 px-4 font-bold ${isSignUp ? 'text-blue-600 border-b-2 border-blue-600' : 'text-gray-400'}`}>Sign Up</button>
+          <div className="flex justify-center mb-8 border-b border-slate-200">
+             <button onClick={() => { setIsSignUp(false); setError(''); setSuccessMsg(''); }} className={`pb-3 px-6 font-semibold transition-all ${!isSignUp ? 'text-primary-600 border-b-2 border-primary-600' : 'text-slate-400 hover:text-slate-600'}`}>Sign In</button>
+             <button onClick={() => { setIsSignUp(true); setError(''); setSuccessMsg(''); setRole(UserRole.STUDENT); }} className={`pb-3 px-6 font-semibold transition-all ${isSignUp ? 'text-primary-600 border-b-2 border-primary-600' : 'text-slate-400 hover:text-slate-600'}`}>Sign Up</button>
           </div>
 
-          {successMsg && <div className="mb-4 p-3 bg-green-100 text-green-700 text-sm rounded flex items-center gap-2"><CheckCircle size={16}/> {successMsg}</div>}
-          {error && <div className="mb-4 p-3 bg-red-100 text-red-700 text-sm rounded flex items-center gap-2"><AlertCircle size={16}/> {error}</div>}
+          {successMsg && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mb-6 p-4 bg-green-50 text-green-700 text-sm font-medium rounded-xl border border-green-200 flex items-center gap-2"><CheckCircle size={18}/> {successMsg}</motion.div>}
+          {error && <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} className="mb-6 p-4 bg-red-50 text-red-700 text-sm font-medium rounded-xl border border-red-200 flex items-center gap-2"><AlertCircle size={18}/> {error}</motion.div>}
 
           {/* Role Selector */}
-          <div className="flex bg-gray-100 rounded-lg p-1 mb-6">
+          <div className="flex bg-slate-100 rounded-xl p-1.5 mb-8">
             {!isSignUp && (
               <button 
-                className={`flex-1 py-2 text-sm font-medium rounded-md transition ${role === UserRole.PRINCIPAL ? 'bg-white shadow text-blue-700' : 'text-gray-500'}`}
+                className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${role === UserRole.PRINCIPAL ? 'bg-white shadow-soft text-primary-700' : 'text-slate-500 hover:text-slate-700'}`}
                 onClick={() => setRole(UserRole.PRINCIPAL)}
               >
                 Principal
               </button>
             )}
             <button 
-              className={`flex-1 py-2 text-sm font-medium rounded-md transition ${role === UserRole.FACULTY ? 'bg-white shadow text-blue-700' : 'text-gray-500'}`}
+              className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${role === UserRole.FACULTY ? 'bg-white shadow-soft text-primary-700' : 'text-slate-500 hover:text-slate-700'}`}
               onClick={() => setRole(UserRole.FACULTY)}
             >
               Faculty
             </button>
             <button 
-              className={`flex-1 py-2 text-sm font-medium rounded-md transition ${role === UserRole.STUDENT ? 'bg-white shadow text-blue-700' : 'text-gray-500'}`}
+              className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${role === UserRole.STUDENT ? 'bg-white shadow-soft text-primary-700' : 'text-slate-500 hover:text-slate-700'}`}
               onClick={() => setRole(UserRole.STUDENT)}
             >
               Student
@@ -431,42 +332,48 @@ const Login = ({ onLogin, facultyList, studentList, principal, onRequestSignup, 
              /* SIGN IN FORM */
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
-                    {role === UserRole.FACULTY ? 'Username / ID' : role === UserRole.PRINCIPAL ? 'Principal ID' : 'User ID'}
+                  <label className="block text-xs font-semibold text-slate-500 uppercase mb-2 tracking-wider">
+                    {role === UserRole.PRINCIPAL || role === UserRole.FACULTY ? 'Username' : 'Register Number'}
                   </label>
                   <input 
+                    required 
                     type="text" 
-                    required
-                    className="w-full bg-white text-gray-900 border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none transition"
-                    value={id}
-                    onChange={(e) => setId(e.target.value)}
+                    className="input-field" 
+                    value={id} 
+                    onChange={e => setId(e.target.value)} 
+                    placeholder={role === UserRole.PRINCIPAL || role === UserRole.FACULTY ? 'Enter your username' : 'e.g. REG1001'}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">
-                    {role === UserRole.FACULTY || role === UserRole.PRINCIPAL ? 'Password' : 'Password'}
+                  <label className="block text-xs font-semibold text-slate-500 uppercase mb-2 tracking-wider">
+                    {role === UserRole.STUDENT ? 'Password (DDMMYYYY)' : 'Password'}
                   </label>
                   <div className="relative">
                     <input 
+                      required 
                       type={showPassword ? "text" : "password"} 
-                      required
-                      className="w-full bg-white text-gray-900 border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none transition"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      className="input-field pr-10" 
+                      value={password} 
+                      onChange={e => setPassword(e.target.value)} 
+                      placeholder="Enter your password"
                     />
-                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                    <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                     </button>
                   </div>
                 </div>
                 {error && <p className="text-red-500 text-sm">{error}</p>}
-                <button type="submit" disabled={loading} className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition shadow-lg disabled:opacity-50">
+                <button 
+                  type="submit" 
+                  disabled={loading}
+                  className="btn-primary w-full mt-6 flex justify-center py-3 text-base"
+                >
                   {loading ? 'Logging in...' : 'Login securely'}
                 </button>
              </form>
           )}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 };
@@ -3187,16 +3094,17 @@ const StudentDashboard = ({
 // 6. Main App Shell
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
-  const [students, setStudents] = useState<Student[]>(MOCK_STUDENTS);
-  const [facultyList, setFacultyList] = useState<any[]>(MOCK_FACULTY);
+  const [principal, setPrincipal] = useState<Principal | null>(null);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [facultyList, setFacultyList] = useState<any[]>([]);
   const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
   const [gatePassRequests, setGatePassRequests] = useState<GatePassRequest[]>([]);
-  const [submissions, setSubmissions] = useState<Submission[]>(MOCK_SUBMISSIONS);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [studentSubjects, setStudentSubjects] = useState<StudentSubject[]>(MOCK_STUDENT_SUBJECTS);
-  const [hallTicketRequests, setHallTicketRequests] = useState<HallTicketRequest[]>(MOCK_HALL_TICKETS);
-  const [subjects, setSubjects] = useState<Subject[]>(MOCK_SUBJECTS);
-  const [facultyMappings, setFacultyMappings] = useState<FacultyClassMapping[]>(MOCK_MAPPINGS);
+  const [studentSubjects, setStudentSubjects] = useState<StudentSubject[]>([]);
+  const [hallTicketRequests, setHallTicketRequests] = useState<HallTicketRequest[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [facultyMappings, setFacultyMappings] = useState<FacultyClassMapping[]>([]);
   const [classAdvisors, setClassAdvisors] = useState<ClassAdvisorMapping[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
 
@@ -3214,11 +3122,37 @@ export default function App() {
   };
 
   useEffect(() => {
-    // Reverted to mock data only
+    async function loadData() {
+      try {
+        const [
+          { data: st }, { data: fa }, { data: pr },
+          { data: sub }, { data: fmap }, { data: ssub },
+          { data: gpass }, { data: fees }
+        ] = await Promise.all([
+          supabase.from('students').select(`*`),
+          supabase.from('faculty').select(`*`),
+          supabase.from('principal').select(`*`),
+          supabase.from('subjects').select('*'),
+          supabase.from('faculty_class_mappings').select('*'),
+          supabase.from('student_subjects').select('*'),
+          supabase.from('gate_pass_requests').select('*'),
+          supabase.from('fee_details').select('*')
+        ]);
+        
+        if (st) setStudents(st.map((s: any) => ({ ...s, regNo: s.reg_no, rollNo: s.roll_no, collegeClass: s.college_class, residentialStatus: s.residential_status, performanceScore: s.performance_score })));
+        if (fa) setFacultyList(fa.map((f: any) => ({ ...f, facultyRole: f.faculty_role, academicDetails: f.academic_details })));
+        if (pr && pr.length > 0) setPrincipal(pr[0]);
+        if (sub) setSubjects(sub);
+        if (fmap) setFacultyMappings(fmap.map((m: any) => ({ ...m, facultyId: m.faculty_id, subjectId: m.subject_id, collegeClass: m.college_class })));
+        if (ssub) setStudentSubjects(ssub.map((s: any) => ({ ...s, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status })));
+        if (gpass) setGatePassRequests(gpass.map((g: any) => ({ ...g, studentId: g.student_id, hodApproval: g.hod_approval, wardenApproval: g.warden_approval })));
+      } catch (e) { console.error('Data load error:', e); }
+    }
+    loadData();
   }, []);
 
   useEffect(() => {
-    // Reverted to mock data only
+    // Other effects
   }, [user]);
 
   const handleSendMessage = (toId: string, content: string) => {
@@ -3235,26 +3169,30 @@ export default function App() {
 
   const handleLogout = () => setUser(null);
 
-  if (!user) return <Login onLogin={setUser} facultyList={facultyList} studentList={students} principal={MOCK_PRINCIPAL} showSuccess={showSuccess} showError={showError} onRequestSignup={async (req) => {
+  if (!user) return <Login onLogin={setUser} facultyList={facultyList} studentList={students} principal={principal as Principal} showSuccess={showSuccess} showError={showError} onRequestSignup={async (req) => {
     setPendingRequests(prev => [...prev, req]);
-    showSuccess("Signup Request Sent (Mock)");
+    showSuccess("Signup Request Sent");
   }} />;
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 font-sans">
-      <nav className="bg-white border-b sticky top-0 z-40 shadow-sm">
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans selection:bg-primary-200 selection:text-primary-900">
+      <nav className="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-40 shadow-sm transition-all duration-300">
         <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-lg">M</div>
-            <span className="font-bold text-xl tracking-tight text-indigo-900">Performance Analyser</span>
-          </div>
-          <button onClick={handleLogout} className="flex items-center gap-2 text-sm font-medium text-gray-500 hover:text-red-600 transition">
-            <LogOut size={16} /> Logout
-          </button>
+          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-br from-primary-600 to-primary-800 rounded-xl flex items-center justify-center text-white font-bold text-xl shadow-md">M</div>
+            <span className="font-bold text-xl tracking-tight text-slate-800">Mahendra <span className="text-primary-600">Analytics</span></span>
+          </motion.div>
+          <motion.button initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} onClick={handleLogout} className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-red-600 hover:bg-red-50 px-3 py-2 rounded-lg transition-all">
+            <LogOut size={18} /> Logout
+          </motion.button>
         </div>
       </nav>
 
-      <main>
+      <motion.main 
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="pt-6"
+      >
         {successMessage && (
           <div className="fixed top-20 right-4 z-50 animate-fade-in-up">
             <div className="bg-green-600 text-white px-6 py-3 rounded-lg shadow-xl flex items-center gap-2">
@@ -3318,7 +3256,7 @@ export default function App() {
             showError={showError}
           />
         )}
-      </main>
+      </motion.main>
     </div>
   );
 }
