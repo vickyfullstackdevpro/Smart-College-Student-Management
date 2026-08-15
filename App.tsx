@@ -13,7 +13,7 @@ try {
 } catch (e) {
   // Ignore
 }
-import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest } from './types';
+import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData } from './types';
 import { LogIn, UserPlus, Users, FileText, Activity, Upload, LogOut, CheckCircle, AlertCircle, Plus, MessageSquare, Trash2, Phone, Mail, ArrowLeft, X, Check, XCircle, Folder, Link as LinkIcon, Edit3, User as UserIcon, Settings, BookOpen, MapPin, Eye, EyeOff, Bot, Send, UserCheck, ShieldCheck, FileCheck, Ticket, ChevronLeft, Calendar, Clock, Save } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { queryDatabase, analyzeStudentData, analyzeFacultyData } from './services/gemini';
@@ -22,7 +22,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
 import { supabase } from './supabase';
-import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, addStudentRequestToDB } from './services/supabaseApi';
+import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, } from './services/supabaseApi';
 
 // --- COMPONENTS ---
 
@@ -489,6 +489,7 @@ const FacultyDashboard = ({
   const [attendanceData, setAttendanceData] = useState<{[key: string]: 'Present' | 'Absent'}>({});
 
   const [officeSearch, setOfficeSearch] = useState('');
+  const [facultySearch, setFacultySearch] = useState('');
   const [historySearch, setHistorySearch] = useState('');
   const [editingFees, setEditingFees] = useState<{studentId: string, feeId: string, amount: number, description: string} | null>(null);
 
@@ -1756,7 +1757,7 @@ const FacultyDashboard = ({
                 <div className="space-y-4">
                   <h3 className="text-lg font-bold text-gray-800 border-b pb-2">Contact Information</h3>
                   <div className="flex items-center gap-3 text-gray-700">
-                    <Mail size={18} className="text-indigo-500"/> {(selectedFaculty as any).email || `${selectedFaculty.username}@mit.edu`}
+                    <Mail size={18} className="text-indigo-500"/> {(selectedFaculty as any).email || `${(selectedFaculty as any).username || selectedFaculty.id}@mit.edu`}
                   </div>
                   <div className="flex items-center gap-3 text-gray-700">
                     <Phone size={18} className="text-indigo-500"/> {(selectedFaculty as any).phone || '+91 98765 43210'}
