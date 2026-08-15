@@ -50,7 +50,8 @@ export enum RequestStatus {
 
 export enum RequestType {
   GATE_PASS = 'Gate Pass',
-  OUTPASS = 'Outpass'
+  OUTPASS = 'Outpass',
+  LEAVE = 'Leave'
 }
 
 export enum NoDueStatus {
@@ -135,6 +136,14 @@ export interface Faculty extends User {
   joiningDate?: string;
   salary?: number;
   address?: string;
+  timetable?: Record<string, Record<string, string>>;
+}
+
+export interface DepartmentData {
+  id: string;
+  departmentCode: Department;
+  departmentName: string;
+  saturdayMapping: string;
 }
 
 export interface FeeDetail {

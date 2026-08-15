@@ -127,7 +127,7 @@ export const queryDatabase = async (
     You are an AI assistant for a College Management Portal.
     You have access to the current database of students and faculty.
     
-    Students: ${JSON.stringify(students.map(s => ({ id: s.id, name: s.name, regNo: s.regNo, dept: s.department, attendance: s.attendance, performance: s.performanceScore })))}
+    Students: ${JSON.stringify(students.map(s => ({ id: s.id, name: s.name, regNo: s.studentRegNo, dept: s.department, attendance: s.attendance, performance: s.performanceScore })))}
     Faculty: ${JSON.stringify(facultyList.map(f => ({ id: f.id, name: f.name, role: f.facultyRole, dept: f.department })))}
     
     Answer the user's query based on this data. 

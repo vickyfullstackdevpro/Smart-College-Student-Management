@@ -31,7 +31,7 @@ export const fetchFaculty = async (): Promise<Faculty[]> => {
   if (!isSupabaseConfigured()) return [];
   
   const { data, error } = await supabase
-    .from('faculty')
+    .from('faculties')
     .select('*, users(*)');
     
   if (error) {
@@ -63,8 +63,9 @@ export const loginUser = async (role: UserRole, idStr: string, passwordStr: stri
     if (authError || !authData) throw new Error("Invalid Student credentials");
     
     return {
-      id: authData.user_id,
+      id: authData.roll_number,
       userId: authData.user_id,
+      rollNo: authData.roll_number,
       studentRegNo: authData.roll_number,
       name: authData.full_name,
       role: UserRole.STUDENT,
@@ -92,7 +93,7 @@ export const loginUser = async (role: UserRole, idStr: string, passwordStr: stri
     }
 
     return {
-      id: authData.user_id,
+      id: authData.faculty_id,
       userId: authData.user_id,
       facultyId: authData.faculty_id,
       name: authData.full_name,
@@ -187,8 +188,12 @@ export const updateRequestStatus = async (requestId: string, updates: any) => {
   
   const { error } = await supabase
     .from('requests')
-    .update(updates)
-    .eq('id', requestId);
+    .update({
+      status: updates.status,
+      hod_approval: updates.hodApproval,
+      warden_approval: updates.wardenApproval
+    })
+    .eq('request_id', requestId);
     
   if (error) throw error;
 };
@@ -265,7 +270,7 @@ export const fetchPendingRequests = async (): Promise<PendingRequest[]> => {
   if (!isSupabaseConfigured()) return [];
   
   const { data, error } = await supabase
-    .from('pending_requests')
+    .from('pending_registrations')
     .select('*');
     
   if (error) {
@@ -296,7 +301,7 @@ export const createPendingRequest = async (req: PendingRequest) => {
   if (!isSupabaseConfigured()) return req;
   
   const { data, error } = await supabase
-    .from('pending_requests')
+    .from('pending_registrations')
     .insert([{
       name: req.name,
       role: req.role,
@@ -361,7 +366,7 @@ export const approvePendingRequest = async (req: PendingRequest) => {
     if (studentError) throw studentError;
   } else {
     const { error: facultyError } = await supabase
-      .from('faculty')
+      .from('faculties')
       .insert([{
         id: userData.id,
         username: req.username,
@@ -374,7 +379,7 @@ export const approvePendingRequest = async (req: PendingRequest) => {
 
   // 3. Delete from pending_requests
   const { error: deleteError } = await supabase
-    .from('pending_requests')
+    .from('pending_registrations')
     .delete()
     .eq('id', req.id);
 
@@ -385,7 +390,7 @@ export const rejectPendingRequest = async (id: string) => {
   if (!isSupabaseConfigured()) return;
   
   const { error } = await supabase
-    .from('pending_requests')
+    .from('pending_registrations')
     .delete()
     .eq('id', id);
     
@@ -394,10 +399,9 @@ export const rejectPendingRequest = async (id: string) => {
 
 export const fetchHallTicketRequests = async (): Promise<HallTicketRequest[]> => {
   if (!isSupabaseConfigured()) return [];
-  
-  const { data, error } = await supabase
-    .from('hall_ticket_requests')
-    .select('*');
+    const { data, error } = await supabase
+      .from('hall_ticket_requests')
+      .select('*');
     
   if (error) {
     console.error("Error fetching hall ticket requests:", error);
@@ -520,7 +524,7 @@ export const updateStudentProfile = async (rollNo: string, updates: any) => {
 
 
 // --- PENDING REGISTRATIONS API ---
-import { PendingRequest, Subject } from '../types';
+import { Subject } from '../types';
 
 export const submitRegistrationRequest = async (req: PendingRequest) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
@@ -670,4 +674,16 @@ export const addClassAdvisorMappingToDB = async (facultyId: string, department: 
     faculty_id: facultyId
   });
   if (error) throw new Error('Failed to map faculty: ' + error.message);
+};
+
+export const updateFacultyTimetable = async (facultyId: string, timetable: Record<string, Record<string, string>>) => {
+  if (!isSupabaseConfigured()) return;
+  const { error } = await supabase.from('faculties').update({ timetable }).eq('faculty_id', facultyId);
+  if (error) throw error;
+};
+
+export const updateSaturdayMapping = async (departmentCode: string, mapping: string) => {
+  if (!isSupabaseConfigured()) return;
+  const { error } = await supabase.from('departments').update({ saturday_mapping: mapping }).eq('department_code', departmentCode);
+  if (error) throw error;
 };

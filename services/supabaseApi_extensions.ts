@@ -1,6 +1,8 @@
 
 // --- PENDING REGISTRATIONS API ---
 import { PendingRequest, Subject } from '../types';
+import { supabase } from '../supabase';
+import { isSupabaseConfigured, addStudentToDB, addFacultyToDB } from './supabaseApi';
 
 export const submitRegistrationRequest = async (req: PendingRequest) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
@@ -134,7 +136,7 @@ export const addSubjectToDB = async (subject: Subject) => {
   if (error) throw new Error('Failed to add subject: ' + error.message);
 };
 
-export const addClassAdvisorMappingToDB = async (facultyId: string, department: string, collegeClass: string, section: string) => {
+export const addClassAdvisorMappingToDB = async (facultyId: string, department: string, collegeClass: string, section: string, subjectId: string) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
   
   let deptId = null;
@@ -143,11 +145,27 @@ export const addClassAdvisorMappingToDB = async (facultyId: string, department: 
     if (deptData) deptId = deptData.id;
   }
 
-  const { error } = await supabase.from('class_advisors').insert({
+  const { error } = await supabase.from('faculty_subject_mappings').insert({
     department_id: deptId,
     year: collegeClass,
     section: section,
-    faculty_id: facultyId
+    faculty_id: facultyId,
+    subject_id: subjectId
   });
   if (error) throw new Error('Failed to map faculty: ' + error.message);
+};
+
+export const addStudentRequestToDB = async (req: any) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  const { error } = await supabase.from('requests').insert({
+    student_roll_number: req.studentId,
+    request_type: req.type,
+    reason: req.reason,
+    date: req.date,
+    status: req.status,
+    hod_approval: req.hodApproval,
+    warden_approval: req.wardenApproval
+  });
+  if (error) throw new Error('Failed to send request: ' + error.message);
 };
