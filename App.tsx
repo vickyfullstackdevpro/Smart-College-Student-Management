@@ -3088,18 +3088,15 @@ const StudentDashboard = ({
            </div>
         </div>
       )}
-    </div>
-  );
-};
-
-
-
 
       {view === 'status' && (
         <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 mt-6">
            <StatusViewer facultyList={facultyList} departments={Object.values(Department)} />
         </div>
       )}
+    </div>
+  );
+};
 
 const PERIODS = [
   { id: '1', time: '09:20 - 10:15 am', name: 'Period 1' },
