@@ -1808,67 +1808,71 @@ const FacultyDashboard = ({
         );
       }
 
-      const hods = facultyList.filter(f => f.facultyRole === FacultyRole.HOD);
-      const faculties = facultyList.filter(f => f.facultyRole !== FacultyRole.HOD);
+      // Refactored Faculty Directory: grouped by department with search
+      const filteredFaculties = facultyList.filter(f => 
+        (f.name.toLowerCase().includes(facultySearch.toLowerCase()) || 
+         f.department.toLowerCase().includes(facultySearch.toLowerCase()) ||
+         f.facultyRole.toLowerCase().includes(facultySearch.toLowerCase()))
+      );
+
+      // Group faculties by department
+      const groupedFaculties = filteredFaculties.reduce((acc: any, faculty) => {
+        const dept = faculty.department;
+        if (!acc[dept]) acc[dept] = [];
+        acc[dept].push(faculty);
+        return acc;
+      }, {});
+
+      // Get logged-in user's department to show it first
+      const myDept = (user as any).department;
+      
+      const sortedDepartments = Object.keys(groupedFaculties).sort((a, b) => {
+        if (a === myDept) return -1;
+        if (b === myDept) return 1;
+        return a.localeCompare(b);
+      });
 
       return (
         <div className="bg-white rounded-xl shadow p-6 animate-fade-in">
-          <h2 className="text-2xl font-bold mb-6 text-indigo-900">Faculty Directory</h2>
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-2xl font-bold text-indigo-900">Faculty Directory</h2>
+            <input 
+              type="text" 
+              placeholder="Search faculty..." 
+              value={facultySearch} 
+              onChange={e => setFacultySearch(e.target.value)} 
+              className="border border-gray-300 rounded-lg px-4 py-2 w-64 focus:ring-2 focus:ring-indigo-500 outline-none"
+            />
+          </div>
           
           <div className="space-y-8">
-            <section>
-              <h3 className="text-lg font-bold text-gray-700 mb-4 flex items-center gap-2">
-                <div className="w-2 h-6 bg-indigo-600 rounded-full"></div>
-                Heads of Departments (HODs)
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {hods.map(f => (
-                  <div key={f.id} onClick={() => { setSelectedFaculty(f); setAiAnalysis(null); }} className="p-6 bg-gray-50 rounded-xl border hover:shadow-lg transition cursor-pointer group">
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold group-hover:bg-indigo-600 group-hover:text-white transition">
-                        {f.name.charAt(0)}
+            {sortedDepartments.length === 0 && <p className="text-gray-500 text-center py-8">No faculties found.</p>}
+            {sortedDepartments.map(dept => (
+              <section key={dept}>
+                <h3 className="text-lg font-bold text-gray-700 mb-4 flex items-center gap-2">
+                  <div className={`w-2 h-6 rounded-full ${dept === myDept ? 'bg-indigo-600' : 'bg-blue-400'}`}></div>
+                  {dept} Department {dept === myDept && <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded ml-2">My Department</span>}
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {groupedFaculties[dept].map((f: any) => (
+                    <div key={f.id} onClick={() => { setSelectedFaculty(f); setAiAnalysis(null); }} className="p-6 bg-gray-50 rounded-xl border hover:shadow-lg transition cursor-pointer group flex flex-col h-full">
+                      <div className="flex items-center gap-4 mb-4">
+                        <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold group-hover:bg-indigo-600 group-hover:text-white transition">
+                          {f.name.charAt(0)}
+                        </div>
+                        <div>
+                          <h3 className="font-bold text-gray-800">{f.name}</h3>
+                          <p className="text-xs text-indigo-600 font-medium">{f.facultyRole}</p>
+                        </div>
                       </div>
-                      <div>
-                        <h3 className="font-bold text-gray-800">{f.name}</h3>
-                        <p className="text-xs text-indigo-600 font-medium">{f.facultyRole}</p>
-                      </div>
-                    </div>
-                    <div className="space-y-2 text-sm text-gray-600">
-                      <p><span className="font-bold">Dept:</span> {f.department}</p>
-                      <p className="italic line-clamp-2 text-xs">"{f.bio || 'No bio available.'}"</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section>
-              <h3 className="text-lg font-bold text-gray-700 mb-4 flex items-center gap-2">
-                <div className="w-2 h-6 bg-blue-600 rounded-full"></div>
-                Faculties
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {faculties.map(f => (
-                  <div key={f.id} onClick={() => { setSelectedFaculty(f); setAiAnalysis(null); }} className="p-6 bg-gray-50 rounded-xl border hover:shadow-lg transition cursor-pointer group">
-                    <div className="flex items-center gap-4 mb-4">
-                      <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold group-hover:bg-indigo-600 group-hover:text-white transition">
-                        {f.name.charAt(0)}
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-gray-800">{f.name}</h3>
-                        <p className="text-xs text-indigo-600 font-medium">{f.facultyRole}</p>
+                      <div className="space-y-2 text-sm text-gray-600 flex-grow">
+                        <p className="italic line-clamp-3 text-xs">"{f.bio || 'No bio available.'}"</p>
                       </div>
                     </div>
-                    <div className="space-y-2 text-sm text-gray-600">
-                      {f.facultyRole !== FacultyRole.WARDEN && f.facultyRole !== FacultyRole.OFFICE && (
-                        <p><span className="font-bold">Dept:</span> {f.department}</p>
-                      )}
-                      <p className="italic line-clamp-2 text-xs">"{f.bio || 'No bio available.'}"</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+                  ))}
+                </div>
+              </section>
+            ))}
           </div>
         </div>
       );

@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { supabase } from '../supabase';
-import { UserRole, Student, Faculty, Principal, GatePassRequest, PendingRequest, RequestStatus, StudentSubject, HallTicketRequest, NoDueStatus, PaperType } from '../types';
+import { UserRole, Student, Faculty, Principal, GatePassRequest, PendingRequest, RequestStatus, StudentSubject, HallTicketRequest, NoDueStatus, PaperType, FacultyRole, ResidentialStatus } from '../types';
 
 // Check if Supabase is configured
 export const isSupabaseConfigured = () => {
@@ -53,54 +53,66 @@ export const loginUser = async (role: UserRole, idStr: string, passwordStr: stri
   if (!isSupabaseConfigured()) throw new Error("Supabase not configured");
 
   if (role === UserRole.STUDENT) {
-    const { data, error } = await supabase
+    const { data: authData, error: authError } = await supabase
       .from('students')
-      .select('*, users(*)')
-      .eq('reg_no', idStr)
-      .eq('dob', passwordStr)
+      .select('*, departments(*)')
+      .eq('user_id', idStr)
+      .eq('password_hash', passwordStr)
       .single();
       
-    if (error || !data) throw new Error("Invalid Student credentials");
+    if (authError || !authData) throw new Error("Invalid Student credentials");
     
     return {
-      ...data,
-      ...data.users,
+      id: authData.user_id,
+      userId: authData.user_id,
+      studentRegNo: authData.roll_number,
+      name: authData.full_name,
       role: UserRole.STUDENT,
-      id: data.id // Ensure ID is mapped correctly
+      department: authData.departments?.department_code || 'Unknown',
+      collegeClass: authData.year,
+      section: authData.section,
+      residentialStatus: authData.accommodation_type === 'hosteler' ? ResidentialStatus.HOSTELER : ResidentialStatus.DAY_SCHOLAR,
+      email: authData.email,
+      phone: authData.phone,
+      mustChangePassword: authData.must_change_password,
     } as unknown as Student;
   } 
-  else if (role === UserRole.FACULTY || role === UserRole.WARDEN) {
-    const { data, error } = await supabase
-      .from('faculty')
-      .select('*, users(*)')
-      .eq('username', idStr)
-      .eq('password', passwordStr)
+  else if (role === UserRole.FACULTY || role === UserRole.WARDEN || role === UserRole.PRINCIPAL) {
+    const { data: authData, error: authError } = await supabase
+      .from('faculties')
+      .select('*, departments!faculties_department_id_fkey(*)')
+      .eq('user_id', idStr)
+      .eq('password_hash', passwordStr)
       .single();
 
-    if (error || !data) throw new Error("Invalid Faculty credentials");
+    if (authError || !authData) throw new Error("Invalid Faculty credentials");
+    
+    if (role === UserRole.PRINCIPAL && authData.role !== 'PRINCIPAL') {
+        throw new Error("Invalid Principal credentials");
+    }
 
     return {
-      ...data,
-      ...data.users,
-      role: UserRole.FACULTY,
-      id: data.id
+      id: authData.user_id,
+      userId: authData.user_id,
+      facultyId: authData.faculty_id,
+      name: authData.full_name,
+      role: authData.role === 'PRINCIPAL' ? UserRole.PRINCIPAL : UserRole.FACULTY,
+      facultyRole: authData.role === 'HOD' ? FacultyRole.HOD : FacultyRole.PROFESSOR,
+      department: authData.departments?.department_code || 'Unknown',
+      email: authData.email,
+      phone: authData.phone,
+      mustChangePassword: authData.must_change_password,
     } as unknown as Faculty;
   }
-  else if (role === UserRole.PRINCIPAL) {
-    // For Principal, we might just check a specific record or hardcode for now
-    // Assuming a principal record in users table
-    const { data, error } = await supabase
-      .from('users')
-      .select('*')
-      .eq('role', 'PRINCIPAL')
-      .eq('email', idStr) // Assuming email is used for principal login in DB
-      .single();
-      
-    if (error || !data) throw new Error("Invalid Principal credentials");
-    return data as unknown as Principal;
-  }
   
-  throw new Error("Invalid role");
+  throw new Error("Invalid role specified");
+};
+
+export const changePassword = async (role: UserRole, idStr: string, newPassword: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  const table = (role === UserRole.STUDENT) ? 'students' : 'faculties';
+  const { error } = await supabase.from(table).update({ password_hash: newPassword, must_change_password: false }).eq('user_id', idStr);
+  if (error) throw new Error('Failed to change password');
 };
 
 // --- REQUESTS (GATE PASS / OUTPASS) ---
@@ -442,4 +454,220 @@ export const updateHallTicketRequestStatus = async (id: string, status: RequestS
     .eq('id', id);
     
   if (error) throw error;
+};
+
+export const addStudentToDB = async (student: any) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  // Find department ID
+  const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', student.department).single();
+  const deptId = deptData?.id || null;
+
+  const { error: profileError } = await supabase
+    .from(`students`)
+    .insert({
+      roll_number: student.studentRegNo,
+      user_id: student.studentRegNo,
+      full_name: student.name,
+      department_id: deptId,
+      email: student.email,
+      password_hash: student.dob,
+      phone: '0000000000',
+      blood_group: student.bloodGroup || 'O+',
+      accommodation_type: 'dayscholar',
+      parent_names: student.fatherName || 'Unknown',
+      parent_phone_numbers: student.guardianContact || '0000000000',
+      address: student.currentAddress || 'N/A',
+      year: student.collegeClass || 'I Year',
+      section: student.section || 'A',
+      cgpa: 0,
+      attendance_percentage: 100
+    });
+  if (profileError) throw new Error('Failed to create student profile: ' + profileError.message);
+};
+
+export const addFacultyToDB = async (faculty: any) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  // Find department ID
+  const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', faculty.department).single();
+  const deptId = deptData?.id || null;
+
+  const { error: profileError } = await supabase
+    .from(`faculties`)
+    .insert({
+      faculty_id: 'FAC' + Date.now(),
+      user_id: faculty.username,
+      password_hash: faculty.password,
+      role: faculty.facultyRole === 'HOD' ? 'HOD' : 'FACULTY',
+      full_name: faculty.name,
+      department_id: deptId,
+      designation: faculty.facultyRole === 'HOD' ? 'PROFESSOR' : 'ASSISTANT_PROFESSOR',
+      qualification: faculty.qualification || 'M.Tech',
+      experience_years: faculty.experienceYears || 0,
+      phone: faculty.phone || '0000000000',
+      email: faculty.username + '@university.edu',
+      joining_date: faculty.joiningDate || new Date().toISOString().split('T')[0],
+    });
+  if (profileError) throw new Error('Failed to create faculty profile: ' + profileError.message);
+};
+
+export const updateStudentProfile = async (rollNo: string, updates: any) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  const { error } = await supabase.from('students').update(updates).eq('roll_number', rollNo);
+  if (error) throw new Error('Failed to update profile: ' + error.message);
+};
+
+
+// --- PENDING REGISTRATIONS API ---
+import { PendingRequest, Subject } from '../types';
+
+export const submitRegistrationRequest = async (req: PendingRequest) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  // Find department ID if department exists
+  let deptId = null;
+  if (req.department) {
+    const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', req.department).single();
+    if (deptData) deptId = deptData.id;
+  }
+
+  const { error } = await supabase.from('pending_registrations').insert({
+    name: req.name,
+    role: req.role,
+    username: req.username || req.regNo, // store regNo in username for students
+    password: req.password,
+    department_id: deptId,
+    section: req.section,
+    college_class: req.collegeClass,
+    dob: req.dob,
+    email: req.email,
+    phone: req.phone,
+    gender: req.gender,
+    residential_status: req.residentialStatus,
+    faculty_role: req.facultyRole
+  });
+
+  if (error) throw new Error('Failed to submit registration request: ' + error.message);
+};
+
+export const fetchPendingRegistrations = async () => {
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await supabase.from('pending_registrations').select('*, departments(department_code)').eq('status', 'Pending');
+  if (error) throw new Error('Failed to fetch registrations: ' + error.message);
+  
+  return data.map(d => ({
+    id: d.id,
+    name: d.name,
+    role: d.role,
+    username: d.role === 'FACULTY' ? d.username : undefined,
+    regNo: d.role === 'STUDENT' ? d.username : undefined,
+    password: d.password,
+    department: d.departments?.department_code,
+    section: d.section,
+    collegeClass: d.college_class,
+    dob: d.dob,
+    email: d.email,
+    phone: d.phone,
+    gender: d.gender,
+    residentialStatus: d.residential_status,
+    facultyRole: d.faculty_role
+  }));
+};
+
+export const approveRegistration = async (id: string, req: PendingRequest) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  // Update status in pending_registrations
+  const { error: updateError } = await supabase.from('pending_registrations').update({ status: 'Approved' }).eq('id', id);
+  if (updateError) throw new Error('Failed to approve registration: ' + updateError.message);
+  
+  // Insert into actual table based on role
+  if (req.role === 'STUDENT') {
+    await addStudentToDB({
+      id: `STU${Date.now()}`,
+      studentRegNo: req.regNo!,
+      name: req.name,
+      department: req.department!,
+      section: req.section!,
+      collegeClass: req.collegeClass || 'I Year',
+      dob: req.dob!,
+      bloodGroup: 'O+',
+      contactNo: req.phone || '',
+      email: req.email || '',
+      fatherName: 'Unknown',
+      motherName: 'Unknown',
+      guardianContact: '0000000000',
+      address: 'Unknown',
+      fees: [],
+      gatePassHistory: [],
+      outpassHistory: [],
+      gender: req.gender!,
+      residentialStatus: req.residentialStatus!,
+      profileImageUrl: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=150&h=150',
+      subjects: [],
+      cgpa: 0,
+      attendancePercentage: 0,
+      internalMarks: [],
+      semesterPerformance: []
+    });
+  } else if (req.role === 'FACULTY') {
+    await addFacultyToDB({
+      id: `FAC${Date.now()}`,
+      name: req.name,
+      username: req.username!,
+      password: req.password!,
+      facultyRole: req.facultyRole!,
+      department: req.department!,
+      handledSubjects: [],
+      qualification: 'Master Degree',
+      experienceYears: 0,
+      joiningDate: new Date().toISOString().split('T')[0],
+      phone: req.phone || '',
+      assignedClasses: []
+    });
+  }
+};
+
+export const rejectRegistration = async (id: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  const { error } = await supabase.from('pending_registrations').update({ status: 'Rejected' }).eq('id', id);
+  if (error) throw new Error('Failed to reject registration: ' + error.message);
+};
+
+export const addSubjectToDB = async (subject: Subject) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  let deptId = null;
+  if (subject.department) {
+    const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', subject.department).single();
+    if (deptData) deptId = deptData.id;
+  }
+
+  const { error } = await supabase.from('subjects').insert({
+    subject_code: subject.code,
+    subject_name: subject.name,
+    department_id: deptId,
+    semester: parseInt(subject.semester) || 1,
+    credits: 3 // Default
+  });
+  if (error) throw new Error('Failed to add subject: ' + error.message);
+};
+
+export const addClassAdvisorMappingToDB = async (facultyId: string, department: string, collegeClass: string, section: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  let deptId = null;
+  if (department) {
+    const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', department).single();
+    if (deptData) deptId = deptData.id;
+  }
+
+  const { error } = await supabase.from('class_advisors').insert({
+    department_id: deptId,
+    year: collegeClass,
+    section: section,
+    faculty_id: facultyId
+  });
+  if (error) throw new Error('Failed to map faculty: ' + error.message);
 };

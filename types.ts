@@ -105,6 +105,8 @@ export interface GatePassRequest {
 
 export interface User {
   id: string;
+  userId?: string;
+  mustChangePassword?: boolean;
   name: string;
   role: UserRole;
   aiScore?: number;
@@ -119,14 +121,20 @@ export interface Principal extends User {
 }
 
 export interface Faculty extends User {
-  role: UserRole.FACULTY;
-  username: string; // Used for login
+  role: UserRole.FACULTY | UserRole.WARDEN;
+  facultyId?: string;
   facultyRole: FacultyRole;
   department: Department;
   bio?: string;
   academicDetails?: string;
   email?: string;
   phone?: string;
+  qualification?: string;
+  specialization?: string;
+  experienceYears?: number;
+  joiningDate?: string;
+  salary?: number;
+  address?: string;
 }
 
 export interface FeeDetail {
@@ -192,7 +200,8 @@ export interface Student extends User {
   department: Department;
   section: Section; 
   collegeClass: string; // e.g. "IV Year"
-  regNo: string; // Login ID
+  studentRegNo?: string;
+  regNo?: string; // Login ID
   dob: string; // Password (DDMMYYYY)
   rollNo: string;
   college: string;
@@ -200,6 +209,13 @@ export interface Student extends User {
   phone: string;
   gender: Gender;
   residentialStatus: ResidentialStatus;
+  bloodGroup?: string;
+  fatherName?: string;
+  motherName?: string;
+  guardianContact?: string;
+  permanentAddress?: string;
+  currentAddress?: string;
+  admissionDate?: string;
   performanceScore: number; // Mock score 0-100
   attendance: number; // Mock %
   bio?: string;
