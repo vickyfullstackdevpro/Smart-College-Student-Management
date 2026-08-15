@@ -3326,7 +3326,7 @@ export default function App() {
         const [
           { data: st }, { data: fa }, { data: pr },
           { data: sub }, { data: fmap }, { data: ssub },
-          { data: gpass }, { data: fees }
+          { data: gpass }, { data: fees }, { data: depts }
         ] = await Promise.all([
           supabase.from('students').select(`*, departments(department_code)`),
           supabase.from('faculties').select(`*, departments!faculties_department_id_fkey(department_code)`),
@@ -3339,13 +3339,22 @@ export default function App() {
           supabase.from('departments').select('*')
         ]);
         
-        if (st) setStudents(st.map((s: any) => ({ ...s, regNo: s.reg_no, rollNo: s.roll_no, collegeClass: s.college_class, residentialStatus: s.residential_status, performanceScore: s.performance_score })));
-        if (fa) setFacultyList(fa.map((f: any) => ({ ...f, facultyRole: f.faculty_role, academicDetails: f.academic_details })));
-        if (pr && pr.length > 0) setPrincipal(pr[0]);
-        if (sub) setSubjects(sub);
-        if (fmap) setFacultyMappings(fmap.map((m: any) => ({ ...m, facultyId: m.faculty_id, subjectId: m.subject_id, collegeClass: m.college_class })));
+        if (st) setStudents(st.map((s: any) => ({ ...s, id: s.user_id, regNo: s.user_id, rollNo: s.roll_number, name: s.full_name, department: s.departments?.department_code, collegeClass: s.year, section: s.section, residentialStatus: s.accommodation_type, performanceScore: s.attendance_percentage, cgpa: s.cgpa })));
+        if (fa) setFacultyList(fa.map((f: any) => ({ ...f, id: f.faculty_id, username: f.user_id, name: f.full_name, department: f.departments?.department_code, facultyRole: f.designation, role: f.role, academicDetails: f.qualification, email: f.email, phone: f.phone })));
+        if (pr && pr.length > 0) { const p = pr[0]; setPrincipal({ ...p, id: p.faculty_id, username: p.user_id, name: p.full_name, department: p.departments?.department_code, role: p.role } as any); }
+        if (sub) setSubjects(sub.map((s: any) => ({ ...s, department: s.departments?.department_code, semester: s.semester?.toString() })));
+        if (fmap) setFacultyMappings(fmap.map((m: any) => ({ ...m, facultyId: m.faculty_id, subjectId: m.subject_id, collegeClass: m.college_class, department: m.departments?.department_code })));
         if (ssub) setStudentSubjects(ssub.map((s: any) => ({ ...s, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status })));
-        if (gpass) setGatePassRequests(gpass.map((g: any) => ({ ...g, studentId: g.student_id, hodApproval: g.hod_approval, wardenApproval: g.warden_approval })));
+        if (gpass) setGatePassRequests(gpass.map((g: any) => ({ ...g, id: g.request_id, studentId: g.student_roll_number, type: g.request_type, hodApproval: g.hod_approval, wardenApproval: g.warden_approval, status: g.status, reason: g.reason, date: g.date })));
+        if (depts) setDepartments(depts.map((d: any) => ({ id: d.id, departmentName: d.department_name, departmentCode: d.department_code, saturdayMapping: d.saturday_mapping })));
+        
+        try {
+          const pending = await fetchPendingRegistrations();
+          setPendingRequests(pending);
+          const hallTickets = await fetchHallTicketRequests();
+          setHallTicketRequests(hallTickets);
+        } catch(err) { console.error("Secondary fetch error", err); }
+
       } catch (e) { console.error('Data load error:', e); }
     }
     loadData();
