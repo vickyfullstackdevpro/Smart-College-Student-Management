@@ -443,15 +443,15 @@ const Chatbot = ({ students, facultyList }: { students: Student[], facultyList: 
 
 // 3. Faculty Dashboard
 const FacultyDashboard = ({ 
-    user, students, submissions, facultyList, pendingRequests, gatePassRequests, setStudents, setFacultyList, setPendingRequests, setGatePassRequests, messages, setUser,
+    user, students, submissions, facultyList, departments, pendingRequests, gatePassRequests, setStudents, setFacultyList, setPendingRequests, setGatePassRequests, messages, setUser,
     studentSubjects, setStudentSubjects, hallTicketRequests, setHallTicketRequests, subjects, setSubjects, facultyMappings, setFacultyMappings,
     classAdvisors, setClassAdvisors, transactions, setTransactions, showSuccess, showError
   }: { 
-    user: Faculty | Principal, students: Student[], submissions: Submission[], facultyList: any[], pendingRequests: PendingRequest[], gatePassRequests: GatePassRequest[],
+    user: Faculty | Principal, students: Student[], submissions: Submission[], facultyList: any[], departments: DepartmentData[], pendingRequests: PendingRequest[], gatePassRequests: GatePassRequest[],
     setStudents: React.Dispatch<React.SetStateAction<Student[]>>, setFacultyList: any, setPendingRequests: any, setGatePassRequests: any, messages: Message[], setUser: any,
     studentSubjects: StudentSubject[], setStudentSubjects: React.Dispatch<React.SetStateAction<StudentSubject[]>>, hallTicketRequests: HallTicketRequest[], setHallTicketRequests: React.Dispatch<React.SetStateAction<HallTicketRequest[]>>,
     subjects: Subject[], setSubjects: React.Dispatch<React.SetStateAction<Subject[]>>, facultyMappings: FacultyClassMapping[], setFacultyMappings: React.Dispatch<React.SetStateAction<FacultyClassMapping[]>>,
-classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.SetStateAction<ClassAdvisorMapping[]>>,
+    classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.SetStateAction<ClassAdvisorMapping[]>>,
     transactions: Transaction[], setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>,
     showSuccess: (msg: string) => void, showError: (msg: string) => void
   }) => {
@@ -1909,8 +1909,8 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
     if (view === 'hall_tickets') return renderHallTickets();
     if (view === 'warden_hostel') return renderWardenHostel();
     if (view === 'office_mgmt') return renderOfficeMgmt();
-    if (view === 'timetable') return <TimetableEditor user={user} departments={Object.values(Department)} subjects={subjects} showSuccess={showSuccess} showError={showError} />;
-    if (view === 'status') return <StatusViewer user={user} facultyList={facultyList} departments={Object.values(Department)} />;
+    if (view === 'timetable') return <TimetableEditor user={user} departments={departments} subjects={subjects} showSuccess={showSuccess} showError={showError} />;
+    if (view === 'status') return <StatusViewer user={user} facultyList={facultyList} departments={departments} />;
     
     if (view === 'faculty_list' && (user.role === UserRole.PRINCIPAL || (user as Faculty).facultyRole === FacultyRole.HOD)) {
       if (selectedFaculty) {
@@ -2446,10 +2446,10 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
 
          <h2 className="text-2xl font-bold mb-6 text-gray-800">Departments</h2>
          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {Object.values(Department).map(dept => (
-              <div key={dept} onClick={() => { setSelectedDept(dept); setSelectedYear(null); setSelectedSection(null); }} className="bg-white rounded-xl shadow-md p-8 cursor-pointer hover:-translate-y-1 transition hover:shadow-xl border-t-4 border-indigo-500">
-                 <h3 className="text-xl font-bold text-gray-800 mb-2">{dept}</h3>
-                 <p className="text-gray-500 text-sm">{students.filter(s => s.department === dept).length} Students Total</p>
+            {departments.map(dept => (
+              <div key={dept.departmentCode} onClick={() => { setSelectedDept(dept.departmentCode); setSelectedYear(null); setSelectedSection(null); }} className="bg-white rounded-xl shadow-md p-8 cursor-pointer hover:-translate-y-1 transition hover:shadow-xl border-t-4 border-indigo-500">
+                 <h3 className="text-xl font-bold text-gray-800 mb-2">{dept.departmentName} ({dept.departmentCode})</h3>
+                 <p className="text-gray-500 text-sm">{students.filter(s => s.department === dept.departmentCode).length} Students Total</p>
                  <div className="mt-4 flex justify-end">
                     <span className="text-indigo-600 text-sm font-medium">View Years &rarr;</span>
                  </div>
@@ -2681,14 +2681,7 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
                <FileText size={16} className="inline mr-2"/> Requests
              </button>
            )}
-           {user.role === UserRole.PRINCIPAL && (
-             <button 
-               onClick={() => setView('faculty_list')} 
-               className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'faculty_list' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
-             >
-               <Users size={16} className="inline mr-2"/> Faculty List
-             </button>
-           )}
+
            {user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD && (
              <>
                <button 
@@ -2937,11 +2930,11 @@ const StudentProfile = ({ user, setUser, setStudents, showSuccess, showError, up
 
 // 4. Student Dashboard
 const StudentDashboard = ({ 
-    user, submissions, facultyList, gatePassRequests, onUpload, onSendMessage, onSendGatePassRequest,
+    user, submissions, facultyList, departments, gatePassRequests, onUpload, onSendMessage, onSendGatePassRequest,
     studentSubjects, hallTicketRequests, setHallTicketRequests, showSuccess, showError,
     setUser, setStudents
   }: { 
-    user: Student, submissions: Submission[], facultyList: Faculty[], gatePassRequests: GatePassRequest[],
+    user: Student, submissions: Submission[], facultyList: Faculty[], departments: DepartmentData[], gatePassRequests: GatePassRequest[],
     onUpload: (sub: Submission) => void, onSendMessage: (toId: string, content: string) => void,
     onSendGatePassRequest: (req: GatePassRequest) => void,
     studentSubjects: StudentSubject[], hallTicketRequests: HallTicketRequest[], setHallTicketRequests: React.Dispatch<React.SetStateAction<HallTicketRequest[]>>,
@@ -3080,9 +3073,9 @@ const StudentDashboard = ({
   };
 
   const renderNoDues = () => {
-    const mySubjects = studentSubjects.filter(ss => ss.studentId === user.id);
+    const mySubjects = studentSubjects.filter(ss => ss.studentId === user.rollNo);
     const allCleared = mySubjects.length > 0 && mySubjects.every(ss => ss.noDueStatus === NoDueStatus.APPROVED);
-    const myHallTicketRequest = hallTicketRequests.find(req => req.studentId === user.id);
+    const myHallTicketRequest = hallTicketRequests.find(req => req.studentId === user.rollNo);
 
     const handleRequestHallTicket = async () => {
       if (!allCleared) {
@@ -3091,7 +3084,7 @@ const StudentDashboard = ({
       }
       const newReq: HallTicketRequest = {
         id: `htreq${Date.now()}`,
-        studentId: user.id,
+        studentId: user.rollNo,
         studentName: user.name,
         department: user.department,
         collegeClass: user.collegeClass,
@@ -3524,7 +3517,7 @@ const StudentDashboard = ({
 
       {view === 'status' && (
         <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 mt-6">
-           <StatusViewer facultyList={facultyList} departments={Object.values(Department)} />
+           <StatusViewer user={user} facultyList={facultyList} departments={departments} />
         </div>
       )}
     </div>
@@ -3606,36 +3599,72 @@ export const TimetableEditor = ({ user, showSuccess, showError, departments, sub
     setEditingCell({ day, periodId });
   };
 
-  const handleModalSave = () => {
+  const handleModalSave = async () => {
     if (!editingCell) return;
     
-    setEntries(prev => {
-      const filtered = prev.filter(e => !(e.dayOfWeek === editingCell.day && e.timeSlot === editingCell.periodId));
-      if (!modalData.subjectId && !modalData.roomNumber) {
-        // If they empty it, we just remove it
-        return filtered;
-      }
-      
-      const newEntry: TimetableDBEntry = {
-        departmentId: departments?.find((d: any) => d.departmentCode === user.department)?.id,
-        year: modalData.year,
-        section: modalData.section,
-        dayOfWeek: editingCell.day,
-        timeSlot: editingCell.periodId,
-        subjectId: modalData.subjectId,
-        facultyId: user.id,
-        roomNumber: modalData.roomNumber
-      };
-      
-      return [...filtered, newEntry];
-    });
+    const newEntry: TimetableDBEntry = {
+      departmentId: departments?.find((d: any) => d.departmentCode === user.department)?.id,
+      year: modalData.year,
+      section: modalData.section,
+      dayOfWeek: editingCell.day,
+      timeSlot: editingCell.periodId,
+      subjectId: modalData.subjectId,
+      facultyId: user.id,
+      roomNumber: modalData.roomNumber
+    };
+    
+    const newEntries = [...entries.filter(e => !(e.dayOfWeek === editingCell.day && e.timeSlot === editingCell.periodId)), newEntry];
+    setEntries(newEntries);
     setEditingCell(null);
+    
+    // Auto-save to DB
+    try {
+      setSaving(true);
+      const dbEntries = newEntries.map(e => ({
+        department_id: e.departmentId || null,
+        year: e.year,
+        section: e.section,
+        day_of_week: e.dayOfWeek,
+        time_slot: e.timeSlot,
+        subject_id: e.subjectId || null,
+        faculty_id: e.facultyId,
+        room_number: e.roomNumber || ''
+      }));
+      await updateFacultyTimetable(user.id, dbEntries);
+      showSuccess("Slot updated & saved to database!");
+    } catch (e: any) {
+      showError(e.message);
+    } finally {
+      setSaving(false);
+    }
   };
   
-  const handleModalClear = () => {
+  const handleModalClear = async () => {
     if (!editingCell) return;
-    setEntries(prev => prev.filter(e => !(e.dayOfWeek === editingCell.day && e.timeSlot === editingCell.periodId)));
+    const newEntries = entries.filter(e => !(e.dayOfWeek === editingCell.day && e.timeSlot === editingCell.periodId));
+    setEntries(newEntries);
     setEditingCell(null);
+    
+    // Auto-save to DB
+    try {
+      setSaving(true);
+      const dbEntries = newEntries.map(e => ({
+        department_id: e.departmentId || null,
+        year: e.year,
+        section: e.section,
+        day_of_week: e.dayOfWeek,
+        time_slot: e.timeSlot,
+        subject_id: e.subjectId || null,
+        faculty_id: e.facultyId,
+        room_number: e.roomNumber || ''
+      }));
+      await updateFacultyTimetable(user.id, dbEntries);
+      showSuccess("Slot cleared & saved to database!");
+    } catch (e: any) {
+      showError(e.message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSave = async () => {
@@ -3904,7 +3933,14 @@ export const StatusViewer = ({ user, facultyList, departments }: any) => {
 };
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => {
+    try {
+      const savedUser = sessionStorage.getItem('smart_college_user');
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch {
+      return null;
+    }
+  });
   const [principal, setPrincipal] = useState<Principal | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [facultyList, setFacultyList] = useState<any[]>([]);
@@ -3976,7 +4012,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    // Other effects
+    if (user) {
+      sessionStorage.setItem('smart_college_user', JSON.stringify(user));
+    } else {
+      sessionStorage.removeItem('smart_college_user');
+    }
   }, [user]);
 
   const handleSendMessage = (toId: string, content: string) => {
@@ -4049,6 +4089,7 @@ export default function App() {
             students={students} 
             submissions={submissions}
             facultyList={facultyList}
+            departments={departments}
             pendingRequests={pendingRequests}
             gatePassRequests={gatePassRequests}
             messages={messages}
@@ -4077,6 +4118,7 @@ export default function App() {
             user={user as Student} 
             submissions={submissions}
             facultyList={facultyList}
+            departments={departments}
             gatePassRequests={gatePassRequests}
             onUpload={(sub) => setSubmissions([...submissions, sub])}
             onSendMessage={handleSendMessage}
