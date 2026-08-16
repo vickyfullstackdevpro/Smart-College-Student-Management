@@ -1580,10 +1580,7 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
 
   const renderHallTickets = () => {
     if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD) {
-      const deptRequests = hallTicketRequests.filter(r => {
-        const student = students.find(s => s.id === r.studentId);
-        return student?.department === user.department;
-      });
+      const deptRequests = hallTicketRequests.filter(r => r.department === user.department);
 
       const handleApproveHallTicket = async (reqId: string) => {
         try {
@@ -1610,11 +1607,11 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {deptRequests.map(req => {
-                  const student = students.find(s => s.id === req.studentId);
+                  const student = students.find(s => s.rollNo === req.studentId || s.id === req.studentId);
                   return (
                     <tr key={req.id} className="hover:bg-gray-50 transition">
-                      <td className="p-4 text-gray-900 font-medium">{student?.rollNo}</td>
-                      <td className="p-4 text-gray-600">{student?.name}</td>
+                      <td className="p-4 text-gray-900 font-medium cursor-pointer hover:text-indigo-600 underline decoration-indigo-200" onClick={() => { if(student) { setSelectedStudent(student); setView('students'); } }}>{student?.rollNo || req.studentId}</td>
+                      <td className="p-4 text-gray-600 cursor-pointer hover:text-indigo-600" onClick={() => { if(student) { setSelectedStudent(student); setView('students'); } }}>{student?.name || req.studentName}</td>
                       <td className="p-4">
                         <span className={`px-2 py-1 rounded-full text-xs font-bold ${req.status === RequestStatus.APPROVED ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
                           {req.status}
@@ -2950,7 +2947,13 @@ const StudentDashboard = ({
         createdAt: new Date().toISOString()
       };
       
-      setHallTicketRequests([...hallTicketRequests, newReq]);
+      try {
+        const createdReq = await createHallTicketRequest(newReq);
+        setHallTicketRequests([...hallTicketRequests, createdReq]);
+        showSuccess("Hall ticket requested successfully!");
+      } catch (err: any) {
+        showError(err.message || "Failed to request Hall Ticket");
+      }
     };
 
     return (
@@ -3658,8 +3661,13 @@ export default function App() {
   const handleLogout = () => setUser(null);
 
   if (!user) return <Login onLogin={setUser} facultyList={facultyList} studentList={students} principal={principal as Principal} showSuccess={showSuccess} showError={showError} onRequestSignup={async (req) => {
-    setPendingRequests(prev => [...prev, req]);
-    showSuccess("Signup Request Sent");
+    try {
+      const dbReq = await submitRegistrationRequest(req);
+      setPendingRequests(prev => [...prev, dbReq]);
+      showSuccess("Signup Request Sent");
+    } catch (err: any) {
+      showError(err.message || "Failed to submit request.");
+    }
   }} />;
 
   return (

@@ -475,10 +475,12 @@ export const addStudentToDB = async (student: any) => {
       full_name: student.name,
       department_id: deptId,
       email: student.email,
-      password_hash: student.dob,
+      password_hash: student.password || student.dob,
       phone: '0000000000',
       blood_group: student.bloodGroup || 'O+',
-      accommodation_type: 'dayscholar',
+      accommodation_type: student.residentialStatus === 'Hosteler' ? 'hosteler' : 'dayscholar',
+        room_number: student.residentialStatus === 'Hosteler' ? 'N/A' : null,
+        bus_number: student.residentialStatus === 'Hosteler' ? null : 'N/A',
       parent_names: student.fatherName || 'Unknown',
       parent_phone_numbers: student.guardianContact || '0000000000',
       address: student.currentAddress || 'N/A',
@@ -536,7 +538,12 @@ export const submitRegistrationRequest = async (req: PendingRequest) => {
     if (deptData) deptId = deptData.id;
   }
 
-  const { error } = await supabase.from('pending_registrations').insert({
+  let formattedDob = req.dob;
+  if (req.dob && req.dob.length === 8 && !req.dob.includes('-')) {
+    formattedDob = `${req.dob.substring(4, 8)}-${req.dob.substring(2, 4)}-${req.dob.substring(0, 2)}`;
+  }
+
+  const { data, error } = await supabase.from('pending_registrations').insert({
     name: req.name,
     role: req.role,
     username: req.username || req.regNo, // store regNo in username for students
@@ -544,15 +551,17 @@ export const submitRegistrationRequest = async (req: PendingRequest) => {
     department_id: deptId,
     section: req.section,
     college_class: req.collegeClass,
-    dob: req.dob,
+    dob: formattedDob,
     email: req.email,
     phone: req.phone,
     gender: req.gender,
     residential_status: req.residentialStatus,
     faculty_role: req.facultyRole
-  });
+  }).select('id').single();
 
   if (error) throw new Error('Failed to submit registration request: ' + error.message);
+
+  return { ...req, id: data.id };
 };
 
 export const fetchPendingRegistrations = async () => {
@@ -596,6 +605,7 @@ export const approveRegistration = async (id: string, req: PendingRequest) => {
       section: req.section!,
       collegeClass: req.collegeClass || 'I Year',
       dob: req.dob!,
+      password: req.password,
       bloodGroup: 'O+',
       contactNo: req.phone || '',
       email: req.email || '',
