@@ -153,6 +153,30 @@ export const addClassAdvisorMappingToDB = async (facultyId: string, department: 
     subject_id: subjectId
   });
   if (error) throw new Error('Failed to map faculty: ' + error.message);
+
+  // Fetch subject name
+  const { data: subj } = await supabase.from('subjects').select('subject_name').eq('subject_id', subjectId).single();
+  const subjectName = subj?.subject_name || 'Unknown Subject';
+
+  // Fetch all students in this class
+  const { data: students } = await supabase.from('students')
+    .select('roll_number')
+    .eq('department_id', deptId)
+    .eq('year', collegeClass)
+    .eq('section', section);
+
+  // Insert PENDING records for all students
+  if (students && students.length > 0) {
+    const studentSubjects = students.map((st: any) => ({
+      student_id: st.roll_number,
+      subject_id: subjectId,
+      subject_name: subjectName,
+      faculty_id: facultyId,
+      no_due_status: 'PENDING'
+    }));
+
+    await supabase.from('student_subjects').upsert(studentSubjects, { onConflict: 'student_id, subject_id' });
+  }
 };
 
 export const addStudentRequestToDB = async (req: any) => {

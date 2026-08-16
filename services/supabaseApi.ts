@@ -153,32 +153,32 @@ export const createGatePassRequest = async (req: GatePassRequest) => {
   const { data, error } = await supabase
     .from('requests')
     .insert([{
-      student_id: req.studentId,
-      type: req.type,
+      student_roll_number: req.studentId,
+      request_type: req.type,
       reason: req.reason,
       date: req.date,
       status: req.status,
       hod_approval: req.hodApproval,
       warden_approval: req.wardenApproval
     }])
-    .select('*, students(name, department, college_class, section)')
+    .select('*, students(full_name, year, section, departments(department_code))')
     .single();
     
   if (error) throw error;
   
   return {
-    id: data.id,
-    studentId: data.student_id,
-    studentName: data.students?.name || req.studentName,
-    type: data.type,
+    id: data.request_id,
+    studentId: data.student_roll_number,
+    studentName: data.students?.full_name || req.studentName,
+    type: data.request_type,
     reason: data.reason,
     date: data.date,
     status: data.status,
     hodApproval: data.hod_approval,
     wardenApproval: data.warden_approval,
     createdAt: data.created_at,
-    department: data.students?.department || req.department,
-    collegeClass: data.students?.college_class || req.collegeClass,
+    department: data.students?.departments?.department_code || req.department,
+    collegeClass: data.students?.year || req.collegeClass,
     section: data.students?.section || req.section
   } as GatePassRequest;
 };
@@ -648,14 +648,61 @@ export const addSubjectToDB = async (subject: Subject) => {
     if (deptData) deptId = deptData.id;
   }
 
-  const { error } = await supabase.from('subjects').insert({
+  const { data, error } = await supabase.from('subjects').insert({
     subject_code: subject.code,
     subject_name: subject.name,
     department_id: deptId,
     semester: parseInt(subject.semester) || 1,
     credits: 3 // Default
-  });
+  }).select('*, departments(department_code)').single();
+  
   if (error) throw new Error('Failed to add subject: ' + error.message);
+  return data;
+};
+
+export const addFacultySubjectMappingToDB = async (facultyId: string, subjectId: string, department: string, collegeClass: string, section: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  // 1. Get department ID
+  const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', department).single();
+  if (!deptData) throw new Error('Department not found');
+
+  // 2. Insert into mappings
+  const { data: mappingData, error: mapErr } = await supabase.from('faculty_subject_mappings').insert({
+    faculty_id: facultyId,
+    subject_id: subjectId,
+    department_id: deptData.id,
+    year: collegeClass,
+    section: section
+  }).select('*, departments(department_code)').single();
+  
+  if (mapErr) throw new Error('Failed to map faculty: ' + mapErr.message);
+
+  // 3. Get subject name
+  const { data: subData } = await supabase.from('subjects').select('subject_name').eq('subject_id', subjectId).single();
+  const subjectName = subData?.subject_name || 'Unknown Subject';
+
+  // 4. Fetch students in this class
+  const { data: students } = await supabase.from('students')
+    .select('roll_number')
+    .eq('department_id', deptData.id)
+    .eq('year', collegeClass)
+    .eq('section', section);
+
+  // 5. Batch insert No Dues records
+  if (students && students.length > 0) {
+    const studentSubjectsToInsert = students.map((s: any) => ({
+      student_id: s.roll_number,
+      subject_id: subjectId,
+      subject_name: subjectName,
+      faculty_id: facultyId,
+      no_due_status: 'PENDING'
+    }));
+    
+    await supabase.from('student_subjects').upsert(studentSubjectsToInsert, { onConflict: 'student_id, subject_id', ignoreDuplicates: true });
+  }
+
+  return mappingData;
 };
 
 export const addClassAdvisorMappingToDB = async (facultyId: string, department: string, collegeClass: string, section: string) => {

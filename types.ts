@@ -51,7 +51,8 @@ export enum RequestStatus {
 export enum RequestType {
   GATE_PASS = 'Gate Pass',
   OUTPASS = 'Outpass',
-  LEAVE = 'Leave'
+  LEAVE = 'Leave',
+  ON_DUTY = 'On Duty'
 }
 
 export enum NoDueStatus {
@@ -181,6 +182,7 @@ export interface AttendanceRecord {
 }
 
 export interface ClassAdvisorMapping {
+  id?: string;
   department: Department;
   collegeClass: string;
   section: Section;

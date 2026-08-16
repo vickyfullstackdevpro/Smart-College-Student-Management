@@ -22,7 +22,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
 import { supabase } from './supabase';
-import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, } from './services/supabaseApi';
+import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, addFacultySubjectMappingToDB } from './services/supabaseApi';
 
 // --- COMPONENTS ---
 
@@ -451,12 +451,12 @@ const FacultyDashboard = ({
     setStudents: React.Dispatch<React.SetStateAction<Student[]>>, setFacultyList: any, setPendingRequests: any, setGatePassRequests: any, messages: Message[], setUser: any,
     studentSubjects: StudentSubject[], setStudentSubjects: React.Dispatch<React.SetStateAction<StudentSubject[]>>, hallTicketRequests: HallTicketRequest[], setHallTicketRequests: React.Dispatch<React.SetStateAction<HallTicketRequest[]>>,
     subjects: Subject[], setSubjects: React.Dispatch<React.SetStateAction<Subject[]>>, facultyMappings: FacultyClassMapping[], setFacultyMappings: React.Dispatch<React.SetStateAction<FacultyClassMapping[]>>,
-    classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.SetStateAction<ClassAdvisorMapping[]>>,
+classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.SetStateAction<ClassAdvisorMapping[]>>,
     transactions: Transaction[], setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>,
     showSuccess: (msg: string) => void, showError: (msg: string) => void
   }) => {
   
-  const [view, setView] = useState<'profile' | 'home' | 'manage' | 'attendance' | 'faculty_list' | 'students' | 'subjects' | 'mappings' | 'requests' | 'ai_chat' | 'no_dues' | 'hall_tickets' | 'warden_hostel' | 'office_mgmt' | 'timetable' | 'status'>('home');
+  const [view, setView] = useState<'profile' | 'home' | 'manage' | 'attendance' | 'faculty_list' | 'students' | 'subjects' | 'mappings' | 'class_advisors' | 'requests' | 'ai_chat' | 'no_dues' | 'hall_tickets' | 'warden_hostel' | 'office_mgmt' | 'timetable' | 'status'>('home');
 
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
@@ -473,7 +473,10 @@ const FacultyDashboard = ({
   }, [view, selectedStudent, selectedFaculty, selectedDept, selectedYear, selectedSection]);
   
   // Delete Modal State
-  const [itemToDelete, setItemToDelete] = useState<{id: string, type: 'student' | 'faculty' | 'subject' | 'mapping'} | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<{id: string, type: 'student' | 'faculty' | 'subject' | 'mapping' | 'class_advisor'} | null>(null);
+  const initiateDelete = (id: string, type: 'student' | 'faculty' | 'subject' | 'mapping' | 'class_advisor') => {
+    setItemToDelete({ id, type });
+  };
 
   // Forms
   const [newStudent, setNewStudent] = useState<Partial<Student>>({ role: UserRole.STUDENT, department: Department.CSE, section: Section.A, collegeClass: 'I Year' });
@@ -617,36 +620,39 @@ const FacultyDashboard = ({
   };
 
   const approveRequest = async (req: PendingRequest) => {
-    if (req.role === UserRole.STUDENT) {
-        const student: Student = {
-            id: req.id,
-            name: req.name,
-            role: UserRole.STUDENT,
-            department: req.department!,
-            section: req.section || Section.A,
-            collegeClass: req.collegeClass || 'I Year',
-            regNo: req.regNo!,
-            dob: req.dob || '00000000',
-            rollNo: 'TEMP',
-            college: 'Mahendra Engineering College',
-            email: req.email || '',
-            phone: req.phone || '',
-            gender: req.gender || Gender.MALE,
-            residentialStatus: req.residentialStatus || ResidentialStatus.DAY_SCHOLAR,
-            performanceScore: 0,
-            attendance: 0,
-            fees: [
-              { id: 'f1', description: 'Tuition Fee', amount: 55000, status: 'Pending' as const },
-              ...(req.residentialStatus === ResidentialStatus.HOSTELER 
-                ? [{ id: 'f2', description: 'Hostel Fee', amount: 45000, status: 'Pending' as const }] 
-                : [{ id: 'f3', description: 'Bus Fee', amount: 15000, status: 'Pending' as const }]
-              ),
-              { id: 'f4', description: 'Training Fee', amount: 5000, status: 'Pending' as const },
-              { id: 'f5', description: 'Breakage Fee', amount: 500, status: 'Pending' as const }
-            ]
-        };
-        setStudents(prev => [...prev, student]);
-    } else {
+    try {
+      await approveRegistration(req.id, req);
+      
+      if (req.role === UserRole.STUDENT) {
+          const student: Student = {
+              id: req.id,
+              name: req.name,
+              role: UserRole.STUDENT,
+              department: req.department!,
+              section: req.section || Section.A,
+              collegeClass: req.collegeClass || 'I Year',
+              regNo: req.regNo!,
+              dob: req.dob || '00000000',
+              rollNo: 'TEMP',
+              college: 'Mahendra Engineering College',
+              email: req.email || '',
+              phone: req.phone || '',
+              gender: req.gender || Gender.MALE,
+              residentialStatus: req.residentialStatus || ResidentialStatus.DAY_SCHOLAR,
+              performanceScore: 0,
+              attendance: 0,
+              fees: [
+                { id: 'f1', description: 'Tuition Fee', amount: 55000, status: 'Pending' as const },
+                ...(req.residentialStatus === ResidentialStatus.HOSTELER 
+                  ? [{ id: 'f2', description: 'Hostel Fee', amount: 45000, status: 'Pending' as const }] 
+                  : [{ id: 'f3', description: 'Bus Fee', amount: 15000, status: 'Pending' as const }]
+                ),
+                { id: 'f4', description: 'Training Fee', amount: 5000, status: 'Pending' as const },
+                { id: 'f5', description: 'Breakage Fee', amount: 500, status: 'Pending' as const }
+              ]
+          };
+          setStudents(prev => [...prev, student]);
+      } else {
         const faculty = {
             id: req.id,
             name: req.name,
@@ -658,37 +664,67 @@ const FacultyDashboard = ({
             email: req.email || '',
             phone: req.phone || '',
             bio: '',
-            academicDetails: ''
         };
         setFacultyList((prev: any[]) => [...prev, faculty]);
+      }
+      setPendingRequests((prev: PendingRequest[]) => prev.filter(r => r.id !== req.id));
+      showSuccess("Request Approved and User Created!");
+    } catch (err: any) {
+      showError(err.message || "Failed to approve request");
     }
-    setPendingRequests((prev: PendingRequest[]) => prev.filter(r => r.id !== req.id));
-    showSuccess("Request Approved and User Created!");
   };
 
   const rejectRequest = async (id: string) => {
-    setPendingRequests((prev: PendingRequest[]) => prev.filter(r => r.id !== id));
-    showSuccess("Request Rejected");
+    try {
+      await rejectRegistration(id);
+      setPendingRequests((prev: PendingRequest[]) => prev.filter(r => r.id !== id));
+      showSuccess("Request Rejected");
+    } catch (err: any) {
+      showError(err.message || "Failed to reject request");
+    }
   };
 
   // CRUD for Subjects
-  const handleAddSubject = (e: React.FormEvent) => {
+  const handleAddSubject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSubject.name || !newSubject.code) return;
-    const subject: Subject = {
-      id: editingSubject ? editingSubject.id : `sub${Date.now()}`,
-      name: newSubject.name,
-      code: newSubject.code,
-      department: (user as Faculty).department,
-      semester: newSubject.semester || '1'
-    };
+    
     if (editingSubject) {
+      // NOTE: We don't have an updateSubjectToDB yet, so this only updates locally for now.
+      const subject: Subject = {
+        id: editingSubject.id,
+        name: newSubject.name,
+        code: newSubject.code,
+        department: (user as Faculty).department,
+        semester: newSubject.semester || '1'
+      };
       setSubjects(prev => prev.map(s => s.id === editingSubject.id ? subject : s));
       setEditingSubject(null);
       showSuccess("Subject Updated Successfully");
     } else {
-      setSubjects(prev => [...prev, subject]);
-      showSuccess("Subject Added Successfully");
+      const subjectPayload: Subject = {
+        id: '', // Will be assigned by DB
+        name: newSubject.name,
+        code: newSubject.code,
+        department: (user as Faculty).department,
+        semester: newSubject.semester || '1'
+      };
+      
+      try {
+        const dbSub = await addSubjectToDB(subjectPayload);
+        const mappedSub: Subject = {
+          id: dbSub.subject_id,
+          name: dbSub.subject_name,
+          code: dbSub.subject_code,
+          department: dbSub.departments?.department_code,
+          semester: dbSub.semester?.toString() || '1'
+        };
+        setSubjects(prev => [...prev, mappedSub]);
+        showSuccess("Subject Added Successfully");
+      } catch (err: any) {
+        showError(err.message || "Failed to add subject");
+        return;
+      }
     }
     setNewSubject({ name: '', code: '', semester: '1' });
   };
@@ -700,24 +736,53 @@ const FacultyDashboard = ({
   };
 
   // CRUD for Mappings
-  const handleAddMapping = (e: React.FormEvent) => {
+  const handleAddMapping = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMapping.facultyId || !newMapping.subjectId) return;
-    const mapping: FacultyClassMapping = {
-      id: editingMapping ? editingMapping.id : `map${Date.now()}`,
-      facultyId: newMapping.facultyId,
-      subjectId: newMapping.subjectId,
-      department: (user as Faculty).department,
-      collegeClass: newMapping.collegeClass || 'I Year',
-      section: newMapping.section || Section.A
-    };
+    
     if (editingMapping) {
+      // NOTE: We don't have an updateMappingToDB yet, so this only updates locally for now.
+      const mapping: FacultyClassMapping = {
+        id: editingMapping.id,
+        facultyId: newMapping.facultyId,
+        subjectId: newMapping.subjectId,
+        department: (user as Faculty).department,
+        collegeClass: newMapping.collegeClass || 'I Year',
+        section: newMapping.section || Section.A
+      };
       setFacultyMappings(prev => prev.map(m => m.id === editingMapping.id ? mapping : m));
       setEditingMapping(null);
       showSuccess("Mapping Updated Successfully");
     } else {
-      setFacultyMappings(prev => [...prev, mapping]);
-      showSuccess("Mapping Added Successfully");
+      try {
+        const dbMap = await addFacultySubjectMappingToDB(
+          newMapping.facultyId,
+          newMapping.subjectId,
+          (user as Faculty).department,
+          newMapping.collegeClass || 'I Year',
+          newMapping.section || Section.A
+        );
+        
+        const mappedMap: FacultyClassMapping = {
+          id: dbMap.id,
+          facultyId: dbMap.faculty_id,
+          subjectId: dbMap.subject_id,
+          department: dbMap.departments?.department_code,
+          collegeClass: dbMap.year,
+          section: dbMap.section
+        };
+        setFacultyMappings(prev => [...prev, mappedMap]);
+        showSuccess("Mapping Added & No Dues Generated Successfully");
+        
+        // Automatically fetch new student subjects (No Dues) so they show up immediately
+        const { data: ssub } = await supabase.from('student_subjects').select('*');
+        if (ssub) {
+          setStudentSubjects(ssub.map((s: any) => ({ ...s, id: s.id, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status, subjectName: s.subject_name })));
+        }
+      } catch (err: any) {
+        showError(err.message || "Failed to add mapping");
+        return;
+      }
     }
     setNewMapping({ facultyId: '', subjectId: '', collegeClass: 'I Year', section: Section.A });
   };
@@ -726,11 +791,6 @@ const FacultyDashboard = ({
     setEditingMapping(mapping);
     setNewMapping({ facultyId: mapping.facultyId, subjectId: mapping.subjectId, collegeClass: mapping.collegeClass, section: mapping.section });
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Open Delete Modal
-  const initiateDelete = (id: string, type: 'student' | 'faculty' | 'subject' | 'mapping') => {
-    setItemToDelete({ id, type });
   };
 
   // Confirm Delete
@@ -748,9 +808,11 @@ const FacultyDashboard = ({
       setFacultyMappings(prev => prev.filter(m => m.subjectId !== id));
     } else if (type === 'mapping') {
       setFacultyMappings(prev => prev.filter(m => m.id !== id));
+    } else if (type === 'class_advisor') {
+      setClassAdvisors((prev: ClassAdvisorMapping[]) => prev.filter(a => a.id !== id));
     }
     setItemToDelete(null);
-    showSuccess(`${type.charAt(0).toUpperCase() + type.slice(1)} Deleted Successfully`);
+    showSuccess(`${type.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Deleted Successfully`);
   };
 
   const removeFaculty = (id: string) => {
@@ -1025,6 +1087,138 @@ const FacultyDashboard = ({
     );
   };
 
+
+  const [newAdvisor, setNewAdvisor] = useState({ facultyId: '', collegeClass: 'I Year', section: Section.A });
+  const [editingAdvisor, setEditingAdvisor] = useState<any>(null);
+
+  const handleAddAdvisor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newAdvisor.facultyId) return showError("Please select a faculty.");
+    try {
+      if (editingAdvisor) {
+        const { error } = await supabase.from('class_advisors').update({
+          faculty_id: newAdvisor.facultyId,
+          year: newAdvisor.collegeClass,
+          section: newAdvisor.section
+        }).eq('id', editingAdvisor.id);
+        if (error) throw error;
+        setClassAdvisors(prev => prev.map(a => a.id === editingAdvisor.id ? { ...a, facultyId: newAdvisor.facultyId, collegeClass: newAdvisor.collegeClass, section: newAdvisor.section } : a));
+        showSuccess("Class Advisor updated successfully!");
+        setEditingAdvisor(null);
+      } else {
+        const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', (user as Faculty).department).single();
+        const { data, error } = await supabase.from('class_advisors').insert({
+          faculty_id: newAdvisor.facultyId,
+          department_id: deptData?.id,
+          year: newAdvisor.collegeClass,
+          section: newAdvisor.section
+        }).select().single();
+        if (error) throw error;
+        setClassAdvisors(prev => [...prev, { id: data.id, facultyId: newAdvisor.facultyId, department: (user as Faculty).department, collegeClass: newAdvisor.collegeClass, section: newAdvisor.section }]);
+        showSuccess("Class Advisor assigned successfully!");
+      }
+      setNewAdvisor({ facultyId: '', collegeClass: 'I Year', section: Section.A });
+    } catch (e: any) {
+      showError(e.message);
+    }
+  };
+
+  const handleEditAdvisor = (adv: any) => {
+    setEditingAdvisor(adv);
+    setNewAdvisor({ facultyId: adv.facultyId, collegeClass: adv.collegeClass, section: adv.section as Section });
+  };
+
+  const renderClassAdvisors = () => {
+    const isHOD = user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD;
+    if (!isHOD) return null;
+    const dept = (user as Faculty).department;
+    const deptFaculty = facultyList.filter(f => f.department === dept);
+    const deptAdvisors = classAdvisors.filter(a => a.department === dept);
+
+    return (
+      <div className="space-y-8 animate-fade-in">
+        <div className="bg-white rounded-xl shadow p-6">
+          <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-indigo-900">
+            <Users size={24} /> {editingAdvisor ? 'Edit Class Advisor' : 'Assign Class Advisor'}
+          </h3>
+          <form onSubmit={handleAddAdvisor} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <div>
+              <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Faculty</label>
+              <select required className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded focus:ring-2 focus:ring-indigo-500 outline-none" value={newAdvisor.facultyId} onChange={e => setNewAdvisor({...newAdvisor, facultyId: e.target.value})}>
+                <option value="">Select Faculty</option>
+                {deptFaculty.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Year</label>
+              <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded focus:ring-2 focus:ring-indigo-500 outline-none" value={newAdvisor.collegeClass} onChange={e => setNewAdvisor({...newAdvisor, collegeClass: e.target.value})}>
+                {['I Year', 'II Year', 'III Year', 'IV Year'].map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">Section</label>
+              <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded focus:ring-2 focus:ring-indigo-500 outline-none" value={newAdvisor.section} onChange={e => setNewAdvisor({...newAdvisor, section: e.target.value as Section})}>
+                {Object.values(Section).map(s => <option key={s} value={s}>Section {s}</option>)}
+              </select>
+            </div>
+            <div className="flex gap-2">
+              <button type="submit" className="flex-1 bg-indigo-600 text-white font-bold rounded py-2 hover:bg-indigo-700 transition shadow-md">
+                {editingAdvisor ? 'Update' : 'Assign'}
+              </button>
+              {editingAdvisor && (
+                <button type="button" onClick={() => { setEditingAdvisor(null); setNewAdvisor({facultyId:'', collegeClass:'I Year', section: Section.A}); }} className="px-4 py-2 bg-gray-100 text-gray-600 rounded hover:bg-gray-200 transition">Cancel</button>
+              )}
+            </div>
+          </form>
+        </div>
+
+        <div className="bg-white rounded-xl shadow overflow-hidden">
+          <div className="p-6 border-b bg-gray-50">
+            <h3 className="font-bold text-gray-800">Class Advisors ({dept})</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500">
+                  <th className="p-4 font-bold">Faculty</th>
+                  <th className="p-4 font-bold">Class</th>
+                  <th className="p-4 font-bold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deptAdvisors.length === 0 && (
+                  <tr><td colSpan={3} className="p-8 text-center text-gray-400">No class advisors assigned yet.</td></tr>
+                )}
+                {deptAdvisors.map(a => {
+                  const faculty = facultyList.find(f => f.id === a.facultyId);
+                  return (
+                    <tr key={a.id} className="border-b hover:bg-gray-50 transition">
+                      <td className="p-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-xs">{faculty?.name.charAt(0)}</div>
+                          <span className="text-gray-800 font-medium">{faculty?.name}</span>
+                        </div>
+                      </td>
+                      <td className="p-4">
+                        <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs font-bold">{a.collegeClass} - {a.section}</span>
+                      </td>
+                      <td className="p-4 text-right">
+                        <div className="flex justify-end gap-2">
+                          <button onClick={() => handleEditAdvisor(a)} className="p-2 text-blue-600 hover:bg-blue-50 rounded transition"><Edit3 size={18}/></button>
+                          <button onClick={() => initiateDelete(a.id, 'class_advisor')} className="p-2 text-red-600 hover:bg-red-50 rounded transition"><Trash2 size={18}/></button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderFacultyMapping = () => {
     const isHOD = user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD;
     if (!isHOD) return null;
@@ -1135,7 +1329,7 @@ const FacultyDashboard = ({
       if (user.role === UserRole.PRINCIPAL) return true;
       if (user.role === UserRole.FACULTY) {
         if (user.facultyRole === FacultyRole.HOD) return r.department === user.department;
-        if (user.facultyRole === FacultyRole.WARDEN) return r.type === RequestType.OUTPASS;
+        if (user.facultyRole === FacultyRole.WARDEN) return (r.type === RequestType.OUTPASS || r.type === RequestType.LEAVE) && r.hodApproval === RequestStatus.APPROVED;
         return false;
       }
       return false;
@@ -1147,18 +1341,24 @@ const FacultyDashboard = ({
       
       if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD) hodApp = RequestStatus.APPROVED;
       if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.WARDEN) wardenApp = RequestStatus.APPROVED;
+      if (user.role === UserRole.PRINCIPAL) {
+        hodApp = RequestStatus.APPROVED;
+        wardenApp = RequestStatus.APPROVED;
+      }
       
       let overall = RequestStatus.PENDING;
-      if (req.type === RequestType.GATE_PASS) {
-        if (hodApp === RequestStatus.APPROVED) overall = RequestStatus.APPROVED;
-      } else {
+      if (req.type === RequestType.OUTPASS || req.type === RequestType.LEAVE) {
         if (hodApp === RequestStatus.APPROVED && wardenApp === RequestStatus.APPROVED) overall = RequestStatus.APPROVED;
+      } else {
+        if (hodApp === RequestStatus.APPROVED) overall = RequestStatus.APPROVED;
       }
       
       const updates = { hodApproval: hodApp, wardenApproval: wardenApp, status: overall };
-
-      setGatePassRequests((prev: GatePassRequest[]) => prev.map(r => r.id === req.id ? { ...r, ...updates } : r));
-      showSuccess("Request Approved");
+      try {
+        await updateRequestStatus(req.id, updates);
+        setGatePassRequests((prev: GatePassRequest[]) => prev.map(r => r.id === req.id ? { ...r, ...updates } : r));
+        showSuccess("Request Approved");
+      } catch(e) { console.error(e); }
     };
 
     const handleReject = async (req: GatePassRequest) => {
@@ -1167,11 +1367,17 @@ const FacultyDashboard = ({
       
       if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD) hodApp = RequestStatus.REJECTED;
       if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.WARDEN) wardenApp = RequestStatus.REJECTED;
+      if (user.role === UserRole.PRINCIPAL) {
+        hodApp = RequestStatus.REJECTED;
+        wardenApp = RequestStatus.REJECTED;
+      }
       
       const updates = { hodApproval: hodApp, wardenApproval: wardenApp, status: RequestStatus.REJECTED };
-
-      setGatePassRequests((prev: GatePassRequest[]) => prev.map(r => r.id === req.id ? { ...r, ...updates } : r));
-      showSuccess("Request Rejected");
+      try {
+        await updateRequestStatus(req.id, updates);
+        setGatePassRequests((prev: GatePassRequest[]) => prev.map(r => r.id === req.id ? { ...r, ...updates } : r));
+        showSuccess("Request Rejected");
+      } catch(e) { console.error(e); }
     };
 
     return (
@@ -1209,10 +1415,28 @@ const FacultyDashboard = ({
                     }`}>{r.status}</span>
                   </td>
                   <td className="p-4">
-                    <div className="flex gap-2">
-                      <button onClick={() => handleApprove(r)} className="p-2 bg-green-100 text-green-600 rounded hover:bg-green-200 transition"><Check size={18}/></button>
-                      <button onClick={() => handleReject(r)} className="p-2 bg-red-100 text-red-600 rounded hover:bg-red-200 transition"><X size={18}/></button>
-                    </div>
+                    {(() => {
+                      let canAct = false;
+                      if (r.status?.toLowerCase() === 'pending') {
+                        if (user.role === UserRole.PRINCIPAL) canAct = true;
+                        else if (user.role === UserRole.FACULTY) {
+                          const fRole = (user as Faculty).facultyRole;
+                          if (fRole === FacultyRole.HOD && r.hodApproval?.toLowerCase() === 'pending') canAct = true;
+                          if (fRole === FacultyRole.WARDEN && r.wardenApproval?.toLowerCase() === 'pending') canAct = true;
+                        }
+                      }
+                      
+                      return canAct ? (
+                        <div className="flex gap-2">
+                          <button onClick={() => handleApprove(r)} className="p-2 bg-green-100 text-green-600 rounded hover:bg-green-200 transition"><Check size={18}/></button>
+                          <button onClick={() => handleReject(r)} className="p-2 bg-red-100 text-red-600 rounded hover:bg-red-200 transition"><X size={18}/></button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-400 italic">
+                          {r.status?.toLowerCase() === 'pending' ? "Waiting for other approvals" : "Actioned"}
+                        </span>
+                      );
+                    })()}
                   </td>
                 </tr>
               ))}
@@ -1227,23 +1451,29 @@ const FacultyDashboard = ({
     const subject = subjects.find(s => s.id === subjectId);
     const subjectName = subject?.name || 'Unknown Subject';
 
-    setStudentSubjects(prev => {
-      const existing = prev.find(ss => ss.studentId === studentId && ss.subjectId === subjectId);
-      if (existing) {
-        return prev.map(ss => ss.id === existing.id ? { ...ss, noDueStatus: status } : ss);
-      } else {
-        return [...prev, {
-          id: `ss${Date.now()}`,
-          studentId,
-          subjectId,
-          subjectName,
-          isArrear: false,
-          type: PaperType.CURRENT,
-          noDueStatus: status
-        }];
-      }
-    });
-    showSuccess(`No Dues status updated to ${status}`);
+    try {
+      await upsertStudentSubjectNoDue(studentId, subjectId, subjectName, status);
+      
+      setStudentSubjects(prev => {
+        const existing = prev.find(ss => ss.studentId === studentId && ss.subjectId === subjectId);
+        if (existing) {
+          return prev.map(ss => ss.id === existing.id ? { ...ss, noDueStatus: status } : ss);
+        } else {
+          return [...prev, {
+            id: `ss${Date.now()}`,
+            studentId,
+            subjectId,
+            subjectName,
+            isArrear: false,
+            type: PaperType.CURRENT,
+            noDueStatus: status
+          }];
+        }
+      });
+      showSuccess(`No Dues status updated to ${status}`);
+    } catch (err: any) {
+      showError(err.message || 'Failed to update No Dues');
+    }
   };
 
   const renderNoDues = () => {
@@ -1292,7 +1522,7 @@ const FacultyDashboard = ({
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {classStudents.map(student => {
-                  const studentSubject = studentSubjects.find(ss => ss.studentId === student.id && ss.subjectId === selectedMapping.subjectId);
+                  const studentSubject = studentSubjects.find(ss => ss.studentId === student.rollNo && ss.subjectId === selectedMapping.subjectId);
                   const status = studentSubject?.noDueStatus || NoDueStatus.PENDING;
                   return (
                     <tr key={student.id} className="hover:bg-gray-50 transition">
@@ -1305,8 +1535,8 @@ const FacultyDashboard = ({
                       </td>
                       <td className="p-4">
                         <div className="flex gap-2">
-                          <button onClick={() => handleUpdateNoDue(student.id, selectedMapping.subjectId, NoDueStatus.APPROVED)} className={`px-3 py-1 rounded text-sm font-medium transition ${status === NoDueStatus.APPROVED ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-green-100 hover:text-green-700'}`}>Approve</button>
-                          <button onClick={() => handleUpdateNoDue(student.id, selectedMapping.subjectId, NoDueStatus.DECLINED)} className={`px-3 py-1 rounded text-sm font-medium transition ${status === NoDueStatus.DECLINED ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-100 hover:text-red-700'}`}>Decline</button>
+                          <button onClick={() => handleUpdateNoDue(student.rollNo, selectedMapping.subjectId, NoDueStatus.APPROVED)} className={`px-3 py-1 rounded text-sm font-medium transition ${status === NoDueStatus.APPROVED ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-green-100 hover:text-green-700'}`}>Approve</button>
+                          <button onClick={() => handleUpdateNoDue(student.rollNo, selectedMapping.subjectId, NoDueStatus.DECLINED)} className={`px-3 py-1 rounded text-sm font-medium transition ${status === NoDueStatus.DECLINED ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-red-100 hover:text-red-700'}`}>Decline</button>
                         </div>
                       </td>
                     </tr>
@@ -1330,8 +1560,13 @@ const FacultyDashboard = ({
       });
 
       const handleApproveHallTicket = async (reqId: string) => {
-        setHallTicketRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: RequestStatus.APPROVED } : r));
-        showSuccess("Hall Ticket Approved & Generated!");
+        try {
+          await updateHallTicketRequestStatus(reqId, RequestStatus.APPROVED);
+          setHallTicketRequests(prev => prev.map(r => r.id === reqId ? { ...r, status: RequestStatus.APPROVED } : r));
+          showSuccess("Hall Ticket Approved & Generated!");
+        } catch(e) {
+          console.error(e);
+        }
       };
 
       return (
@@ -1685,6 +1920,7 @@ const FacultyDashboard = ({
     if (view === 'students') return renderHome();
     if (view === 'subjects') return renderSubjectManagement();
     if (view === 'mappings') return renderFacultyMapping();
+    if (view === 'class_advisors') return renderClassAdvisors();
     if (view === 'no_dues') return renderNoDues();
     if (view === 'hall_tickets') return renderHallTickets();
     if (view === 'warden_hostel') return renderWardenHostel();
@@ -2013,7 +2249,7 @@ const FacultyDashboard = ({
                       <span className="font-bold text-gray-500">Roll number:</span> {selectedStudent.rollNo}
                     </div>
                     <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded">
-                      <span className="font-bold text-gray-500">DOB:</span> {selectedStudent.dob.replace(/(\d{2})(\d{2})(\d{4})/, '$1/$2/$3')}
+                      <span className="font-bold text-gray-500">DOB:</span> {selectedStudent.dob ? selectedStudent.dob.replace(/(\d{2})(\d{2})(\d{4})/, '$1/$2/$3') : 'N/A'}
                     </div>
                     <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded">
                       <span className="font-bold text-gray-500">Residential Status:</span> {selectedStudent.residentialStatus}
@@ -2483,6 +2719,12 @@ const FacultyDashboard = ({
                >
                  <MapPin size={16} className="inline mr-2"/> Mappings
                </button>
+               <button 
+                 onClick={() => setView('class_advisors')} 
+                 className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'class_advisors' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
+               >
+                 <Users size={16} className="inline mr-2"/> Advisors
+               </button>
              </>
            )}
            {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole !== FacultyRole.WARDEN && (user as Faculty).facultyRole !== FacultyRole.OFFICE)) && (
@@ -2546,14 +2788,14 @@ const StudentDashboard = ({
     e.preventDefault();
     const req: GatePassRequest = {
       id: `req${Date.now()}`,
-      studentId: user.id,
+      studentId: user.rollNo,
       studentName: user.name,
       type: requestType,
       reason: requestReason,
       date: requestDate,
       status: RequestStatus.PENDING,
       hodApproval: RequestStatus.PENDING,
-      wardenApproval: requestType === RequestType.OUTPASS ? RequestStatus.PENDING : undefined,
+      wardenApproval: user.residentialStatus === ResidentialStatus.HOSTELER && (requestType === RequestType.OUTPASS || requestType === RequestType.LEAVE) ? RequestStatus.PENDING : RequestStatus.APPROVED,
       createdAt: new Date().toISOString(),
       department: user.department,
       collegeClass: user.collegeClass,
@@ -2599,7 +2841,7 @@ const StudentDashboard = ({
   };
 
   const renderRequests = () => {
-    const myRequests = gatePassRequests.filter(r => r.studentId === user.id);
+    const myRequests = gatePassRequests.filter(r => r.studentId === user.rollNo);
     return (
       <div className="space-y-6 animate-fade-in">
         <div className="flex justify-between items-center">
@@ -2638,7 +2880,7 @@ const StudentDashboard = ({
                   </td>
                   {user.residentialStatus === ResidentialStatus.HOSTELER && (
                     <td className="p-4">
-                      {r.type === RequestType.OUTPASS ? (
+                      {(r.type === RequestType.OUTPASS || r.type === RequestType.LEAVE) ? (
                         <span className={`px-2 py-1 rounded text-xs font-bold ${
                           r.wardenApproval === RequestStatus.APPROVED ? 'bg-green-100 text-green-700' :
                           r.wardenApproval === RequestStatus.REJECTED ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
@@ -3012,7 +3254,7 @@ const StudentDashboard = ({
             <form onSubmit={handleSendRequest} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-gray-500">Request Type</label>
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-4">
                   <label className="flex items-center gap-1 text-sm text-gray-700">
                     <input type="radio" name="reqType" value={RequestType.GATE_PASS} checked={requestType === RequestType.GATE_PASS} onChange={() => setRequestType(RequestType.GATE_PASS)} /> Gate Pass
                   </label>
@@ -3021,6 +3263,12 @@ const StudentDashboard = ({
                       <input type="radio" name="reqType" value={RequestType.OUTPASS} checked={requestType === RequestType.OUTPASS} onChange={() => setRequestType(RequestType.OUTPASS)} /> Outpass
                     </label>
                   )}
+                  <label className="flex items-center gap-1 text-sm text-gray-700">
+                    <input type="radio" name="reqType" value={RequestType.LEAVE} checked={requestType === RequestType.LEAVE} onChange={() => setRequestType(RequestType.LEAVE)} /> Leave
+                  </label>
+                  <label className="flex items-center gap-1 text-sm text-gray-700">
+                    <input type="radio" name="reqType" value={RequestType.ON_DUTY} checked={requestType === RequestType.ON_DUTY} onChange={() => setRequestType(RequestType.ON_DUTY)} /> On Duty
+                  </label>
                 </div>
               </div>
               <div>
@@ -3325,7 +3573,7 @@ export default function App() {
       try {
         const [
           { data: st }, { data: fa }, { data: pr },
-          { data: sub }, { data: fmap }, { data: ssub },
+          { data: sub }, { data: fmap }, { data: cadv }, { data: ssub },
           { data: gpass }, { data: fees }, { data: depts }
         ] = await Promise.all([
           supabase.from('students').select(`*, departments(department_code)`),
@@ -3333,19 +3581,21 @@ export default function App() {
           supabase.from('faculties').select(`*, departments!faculties_department_id_fkey(department_code)`).eq('role', 'PRINCIPAL'),
           supabase.from('subjects').select(`*, departments(department_code)`),
           supabase.from('faculty_subject_mappings').select(`*, departments(department_code)`),
+          supabase.from('class_advisors').select(`*, departments(department_code)`),
           supabase.from('student_subjects').select('*'),
-          supabase.from('requests').select('*'),
+          supabase.from('requests').select('*, students(full_name, year, section, departments(department_code))'),
           supabase.from('fee_details').select('*'),
           supabase.from('departments').select('*')
         ]);
         
-        if (st) setStudents(st.map((s: any) => ({ ...s, id: s.user_id, regNo: s.user_id, rollNo: s.roll_number, name: s.full_name, department: s.departments?.department_code, collegeClass: s.year, section: s.section, residentialStatus: s.accommodation_type, performanceScore: s.attendance_percentage, cgpa: s.cgpa })));
+        if (st) setStudents(st.map((s: any) => ({ ...s, id: s.user_id, regNo: s.user_id, rollNo: s.roll_number, name: s.full_name, department: s.departments?.department_code, collegeClass: s.year, section: s.section, residentialStatus: s.accommodation_type, performanceScore: s.attendance_percentage, cgpa: s.cgpa, bloodGroup: s.blood_group, fatherName: s.parent_names, guardianContact: s.parent_phone_numbers, permanentAddress: s.address })));
         if (fa) setFacultyList(fa.map((f: any) => ({ ...f, id: f.faculty_id, username: f.user_id, name: f.full_name, department: f.departments?.department_code, facultyRole: f.designation, role: f.role, academicDetails: f.qualification, email: f.email, phone: f.phone })));
         if (pr && pr.length > 0) { const p = pr[0]; setPrincipal({ ...p, id: p.faculty_id, username: p.user_id, name: p.full_name, department: p.departments?.department_code, role: p.role } as any); }
-        if (sub) setSubjects(sub.map((s: any) => ({ ...s, department: s.departments?.department_code, semester: s.semester?.toString() })));
-        if (fmap) setFacultyMappings(fmap.map((m: any) => ({ ...m, facultyId: m.faculty_id, subjectId: m.subject_id, collegeClass: m.college_class, department: m.departments?.department_code })));
-        if (ssub) setStudentSubjects(ssub.map((s: any) => ({ ...s, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status })));
-        if (gpass) setGatePassRequests(gpass.map((g: any) => ({ ...g, id: g.request_id, studentId: g.student_roll_number, type: g.request_type, hodApproval: g.hod_approval, wardenApproval: g.warden_approval, status: g.status, reason: g.reason, date: g.date })));
+        if (sub) setSubjects(sub.map((s: any) => ({ ...s, id: s.subject_id, name: s.subject_name, code: s.subject_code, department: s.departments?.department_code, semester: s.semester?.toString() })));
+        if (fmap) setFacultyMappings(fmap.map((m: any) => ({ ...m, id: m.id, facultyId: m.faculty_id, subjectId: m.subject_id, collegeClass: m.year, department: m.departments?.department_code, section: m.section })));
+        if (cadv) setClassAdvisors(cadv.map((c: any) => ({ id: c.id, facultyId: c.faculty_id, department: c.departments?.department_code, collegeClass: c.year, section: c.section })));
+        if (ssub) setStudentSubjects(ssub.map((s: any) => ({ ...s, id: s.id, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status, subjectName: s.subject_name })));
+        if (gpass) setGatePassRequests(gpass.map((g: any) => ({ ...g, id: g.request_id, studentId: g.student_roll_number, studentName: g.students?.full_name || 'Unknown', type: g.request_type, hodApproval: g.hod_approval, wardenApproval: g.warden_approval, status: g.status, reason: g.reason, date: g.date, department: g.students?.departments?.department_code, collegeClass: g.students?.year, section: g.students?.section })));
         if (depts) setDepartments(depts.map((d: any) => ({ id: d.id, departmentName: d.department_name, departmentCode: d.department_code, saturdayMapping: d.saturday_mapping })));
         
         try {
@@ -3373,7 +3623,10 @@ export default function App() {
   };
 
   const handleSendGatePassRequest = async (req: GatePassRequest) => {
-    setGatePassRequests(prev => [...prev, req]);
+    try {
+      const createdReq = await createGatePassRequest(req);
+      setGatePassRequests(prev => [...prev, createdReq]);
+    } catch(e) { console.error("Error creating request", e); }
   };
 
   const handleLogout = () => setUser(null);
