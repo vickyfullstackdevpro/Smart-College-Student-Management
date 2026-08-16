@@ -14,7 +14,7 @@ try {
   // Ignore
 }
 import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData, TimetableDBEntry } from './types';
-import { LogIn, UserPlus, Users, FileText, Activity, Upload, LogOut, CheckCircle, AlertCircle, Plus, MessageSquare, Trash2, Phone, Mail, ArrowLeft, X, Check, XCircle, Folder, Link as LinkIcon, Edit3, User as UserIcon, Settings, BookOpen, MapPin, Eye, EyeOff, Bot, Send, UserCheck, ShieldCheck, FileCheck, Ticket, ChevronLeft, Calendar, Clock, Save } from 'lucide-react';
+import { LogIn, UserPlus, Users, FileText, Activity, Upload, LogOut, CheckCircle, AlertCircle, Plus, MessageSquare, Trash2, Phone, Mail, ArrowLeft, X, Check, XCircle, Folder, Link as LinkIcon, Edit3, User as UserIcon, Settings, BookOpen, MapPin, Eye, EyeOff, Bot, Send, UserCheck, ShieldCheck, FileCheck, Ticket, ChevronLeft, Calendar, Clock, Save, Search } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { queryDatabase, analyzeStudentData, analyzeFacultyData } from './services/gemini';
 import { motion, AnimatePresence } from 'motion/react';
@@ -22,7 +22,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
 import { supabase } from './supabase';
-import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB } from './services/supabaseApi';
+import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB, fetchAllTimetables } from './services/supabaseApi';
 
 // --- COMPONENTS ---
 
@@ -3560,7 +3560,7 @@ export const getCurrentPeriod = (timeStr?: string): { name: string, isBreak: boo
   if (time >= 14.83 && time < 15.66) return { name: '6', isBreak: false }; // 2:50 - 3:40
   if (time >= 15.66 && time < 16.5) return { name: '7', isBreak: false }; // 3:40 - 4:30
   
-  return { name: 'FREE', isBreak: true };
+  return { name: '-', isBreak: true };
 };
 
 export const TimetableEditor = ({ user, showSuccess, showError, departments, subjects = [] }: any) => {
@@ -3793,71 +3793,112 @@ export const TimetableEditor = ({ user, showSuccess, showError, departments, sub
 
 
 export const StatusViewer = ({ user, facultyList, departments }: any) => {
+  const [timetables, setTimetables] = useState<TimetableDBEntry[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  
   const now = new Date();
   const dayIndex = now.getDay();
   let dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayIndex];
   const { name: currentPeriod, isBreak } = getCurrentPeriod();
 
-  const sortedFacultyList = [...facultyList].sort((a, b) => {
-    const aIsMyDept = a.department === (user as any).department;
-    const bIsMyDept = b.department === (user as any).department;
-    if (aIsMyDept && !bIsMyDept) return -1;
-    if (!aIsMyDept && bIsMyDept) return 1;
-    const aDept = a.department || '';
-    const bDept = b.department || '';
-    if (aDept < bDept) return -1;
-    if (aDept > bDept) return 1;
-    return (a.name || '').localeCompare(b.name || '');
+  useEffect(() => {
+    fetchAllTimetables().then(data => setTimetables(data)).catch(err => console.error(err));
+  }, []);
+
+  const filteredFaculties = facultyList.filter((f: any) => 
+    f.name?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    f.department?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    f.facultyRole?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const groupedFaculties = filteredFaculties.reduce((acc: any, faculty: any) => {
+    const dept = faculty.department || 'Other';
+    if (!acc[dept]) acc[dept] = [];
+    acc[dept].push(faculty);
+    return acc;
+  }, {});
+
+  const myDept = (user as any).department;
+  const sortedDepartments = Object.keys(groupedFaculties).sort((a, b) => {
+    if (a === myDept) return -1;
+    if (b === myDept) return 1;
+    return a.localeCompare(b);
   });
 
   return (
     <div className="bg-white p-6 rounded-xl shadow-md">
-      <h2 className="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2"><Clock className="text-indigo-600" /> Live Faculty Status</h2>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {sortedFacultyList.map((faculty: any) => {
-          let statusText = 'FREE';
-          
-          if (isBreak) {
-            statusText = currentPeriod;
-          } else if (dayName === 'Sunday') {
-            statusText = 'Holiday';
-          } else {
-            let activeDay = dayName;
-            if (dayName === 'Saturday') {
-              const dept = departments?.find((d: any) => d.departmentCode === faculty.department);
-              if (dept && dept.saturdayMapping !== 'Holiday') {
-                activeDay = dept.saturdayMapping;
-              } else {
-                activeDay = 'Holiday';
-              }
-            }
-            
-            if (activeDay === 'Holiday') {
-              statusText = 'Holiday';
-            } else if (faculty.timetable && faculty.timetable[activeDay] && faculty.timetable[activeDay][currentPeriod]) {
-              statusText = faculty.timetable[activeDay][currentPeriod];
-            }
-          }
-
-          const isBusy = statusText !== 'FREE' && statusText !== 'Break' && statusText !== 'Lunch Break' && statusText !== 'Holiday';
-          
-          return (
-            <div key={faculty.id} className="p-4 border rounded-lg flex items-center justify-between shadow-sm">
-              <div>
-                <h3 className="font-bold text-gray-800">{faculty.name}</h3>
-                <p className="text-sm text-gray-500">{faculty.facultyRole} - {faculty.department}</p>
-              </div>
-              <div className={`px-3 py-1 rounded-full text-xs font-bold ${
-                isBusy ? 'bg-red-100 text-red-600' : 
-                (statusText === 'FREE' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-600')
-              }`}>
-                {statusText}
-              </div>
-            </div>
-          );
-        })}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2"><Clock className="text-indigo-600" /> Live Faculty Status</h2>
+        <div className="relative w-full md:w-64">
+          <input 
+            type="text" 
+            placeholder="Search faculty..." 
+            className="w-full border border-gray-300 rounded-lg pl-10 pr-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all outline-none"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <Search className="absolute left-3 top-2.5 text-gray-400" size={18} />
+        </div>
       </div>
+      
+      {sortedDepartments.length === 0 && (
+        <div className="text-center text-gray-500 py-8 font-medium">No faculties found matching your search.</div>
+      )}
+
+      {sortedDepartments.map(dept => (
+        <div key={dept} className="mb-10">
+          <h3 className="text-2xl font-black text-gray-800 bg-gray-100 inline-block px-4 py-2 rounded-lg mb-6 shadow-sm border border-gray-200">
+            {dept === 'Other' ? 'Other' : `${dept} Department`}
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {groupedFaculties[dept].map((faculty: any) => {
+              let statusText = currentPeriod === '-' ? '-' : 'FREE';
+              
+              if (isBreak) {
+                statusText = currentPeriod;
+              } else if (dayName === 'Sunday') {
+                statusText = 'Holiday';
+              } else {
+                let activeDay = dayName;
+                if (dayName === 'Saturday') {
+                  const d = departments?.find((x: any) => x.departmentCode === faculty.department);
+                  if (d && d.saturdayMapping !== 'Holiday') {
+                    activeDay = d.saturdayMapping;
+                  } else {
+                    activeDay = 'Holiday';
+                  }
+                }
+                
+                if (activeDay === 'Holiday') {
+                  statusText = 'Holiday';
+                } else if (statusText !== '-') {
+                  const busyEntry = timetables.find(t => t.facultyId === faculty.id && t.dayOfWeek === activeDay && t.timeSlot === currentPeriod);
+                  if (busyEntry) {
+                    statusText = busyEntry.subjectId;
+                  }
+                }
+              }
+
+              const isBusy = statusText !== 'FREE' && statusText !== 'Break' && statusText !== 'Lunch Break' && statusText !== 'Holiday' && statusText !== '-';
+              
+              return (
+                <div key={faculty.id} className="p-4 border rounded-lg flex items-center justify-between shadow-sm">
+                  <div>
+                    <h3 className="font-bold text-gray-800">{faculty.name}</h3>
+                    <p className="text-sm text-gray-500">{faculty.facultyRole}</p>
+                  </div>
+                  <div className={`px-3 py-1 rounded-full text-xs font-bold ${
+                    isBusy ? 'bg-red-100 text-red-600' : 
+                    (statusText === 'FREE' ? 'bg-green-100 text-green-600' : 'bg-gray-100 text-gray-600')
+                  }`}>
+                    {statusText}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 };

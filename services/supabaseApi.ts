@@ -839,6 +839,24 @@ export const updateFacultyTimetable = async (facultyId: string, entries: any[]) 
   }
 };
 
+export const fetchAllTimetables = async () => {
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await supabase.from('timetables').select('*');
+  if (error) throw new Error('Failed to fetch timetables: ' + error.message);
+  
+  return data.map(d => ({
+    id: d.id,
+    departmentId: d.department_id,
+    year: d.year,
+    section: d.section,
+    dayOfWeek: d.day_of_week,
+    timeSlot: d.time_slot,
+    subjectId: d.subject_id,
+    facultyId: d.faculty_id,
+    roomNumber: d.room_number
+  }));
+};
+
 export const fetchFacultyTimetableFromDB = async (facultyId: string) => {
   if (!isSupabaseConfigured()) return [];
   const { data, error } = await supabase.from('timetables').select('*').eq('faculty_id', facultyId);
