@@ -206,6 +206,18 @@ export interface FacultyClassMapping {
   section: Section;
 }
 
+export interface TimetableDBEntry {
+  id?: string;
+  departmentId?: string;
+  year: string;
+  section: string;
+  dayOfWeek: string;
+  timeSlot: string;
+  subjectId: string;
+  facultyId: string;
+  roomNumber: string;
+}
+
 export interface Student extends User {
   role: UserRole.STUDENT;
   department: Department;
@@ -220,6 +232,8 @@ export interface Student extends User {
   phone: string;
   gender: Gender;
   residentialStatus: ResidentialStatus;
+  roomNumber?: string;
+  busNumber?: string;
   bloodGroup?: string;
   fatherName?: string;
   motherName?: string;

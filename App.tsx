@@ -13,7 +13,7 @@ try {
 } catch (e) {
   // Ignore
 }
-import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData } from './types';
+import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData, TimetableDBEntry } from './types';
 import { LogIn, UserPlus, Users, FileText, Activity, Upload, LogOut, CheckCircle, AlertCircle, Plus, MessageSquare, Trash2, Phone, Mail, ArrowLeft, X, Check, XCircle, Folder, Link as LinkIcon, Edit3, User as UserIcon, Settings, BookOpen, MapPin, Eye, EyeOff, Bot, Send, UserCheck, ShieldCheck, FileCheck, Ticket, ChevronLeft, Calendar, Clock, Save } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { queryDatabase, analyzeStudentData, analyzeFacultyData } from './services/gemini';
@@ -22,7 +22,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
 import { supabase } from './supabase';
-import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB } from './services/supabaseApi';
+import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB } from './services/supabaseApi';
 
 // --- COMPONENTS ---
 
@@ -549,13 +549,21 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
     }
   };
 
-  const handleAddStudent = (e: React.FormEvent) => {
+  const handleAddStudent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newStudent.name || !newStudent.regNo || !newStudent.dob || !newStudent.email || !newStudent.phone) {
+    const studentId = newStudent.rollNo || newStudent.regNo;
+    if (!newStudent.name || !studentId || !newStudent.dob || !newStudent.email || !newStudent.phone) {
         return;
     }
-    if (students.some(s => s.regNo === newStudent.regNo)) {
+    if (students.some(s => s.rollNo === studentId || s.regNo === studentId)) {
         return;
+    }
+
+    try {
+      await addStudentToDB({ ...newStudent, studentRegNo: studentId, password: newStudent.dob });
+    } catch (err: any) {
+      showError(err.message || "Failed to add student to DB");
+      return;
     }
 
       // Default to Day Scholar if not specified
@@ -563,12 +571,13 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
 
       const student: Student = {
         ...newStudent,
-        id: `s${Date.now()}`,
+        id: studentId, // Use regNo as ID to match user_id from DB
         role: UserRole.STUDENT,
         performanceScore: 70, 
         attendance: 100, 
         collegeClass: newStudent.collegeClass || 'I Year',
-        rollNo: `ROLL${Date.now().toString().slice(-4)}`,
+        rollNo: studentId,
+        regNo: studentId,
         college: 'Mahendra Engineering College',
         department: newStudent.department || Department.CSE,
         section: newStudent.section || Section.A,
@@ -589,7 +598,7 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
     showSuccess("Student Added Successfully");
   };
 
-  const handleAddFaculty = (e: React.FormEvent) => {
+  const handleAddFaculty = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newFaculty.name || !newFaculty.username || !newFaculty.password) {
         return;
@@ -601,7 +610,14 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
     const isHOD = user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD;
     const dept = isHOD ? (user as Faculty).department : newFaculty.department;
 
-    const facultyId = `f${Date.now()}`;
+    try {
+      await addFacultyToDB({ ...newFaculty, department: dept });
+    } catch (err: any) {
+      showError(err.message || "Failed to add faculty to DB");
+      return;
+    }
+
+    const facultyId = newFaculty.username; // Match user_id
     setFacultyList((prev: any[]) => [...prev, { ...newFaculty, department: dept, id: facultyId, role: UserRole.FACULTY, bio: '', academicDetails: '' }]);
     
     // Assign default mappings for new faculty
@@ -818,10 +834,22 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
     if (!itemToDelete) return;
     const { id, type } = itemToDelete;
     if (type === 'student') {
-      setStudents(prev => prev.filter(s => s.id !== id));
-      if (selectedStudent?.id === id) setSelectedStudent(null);
+      try {
+        await deleteStudentFromDB(id);
+        setStudents(prev => prev.filter(s => s.id !== id));
+        if (selectedStudent?.id === id) setSelectedStudent(null);
+      } catch (err: any) {
+        showError(err.message || "Failed to delete student");
+        return;
+      }
     } else if (type === 'faculty') {
-      setFacultyList((prev: any[]) => prev.filter(f => f.id !== id));
+      try {
+        await deleteFacultyFromDB(id);
+        setFacultyList((prev: any[]) => prev.filter(f => f.id !== id));
+      } catch (err: any) {
+        showError(err.message || "Failed to delete faculty");
+        return;
+      }
     } else if (type === 'subject') {
       setSubjects(prev => prev.filter(s => s.id !== id));
       // Also remove mappings for this subject
@@ -861,74 +889,7 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
       );
     }
 
-    const facultyUser = user as Faculty;
-    return (
-      <div className="bg-white rounded-xl shadow p-8 animate-fade-in">
-        <div className="flex items-center gap-6 mb-8">
-          <div className="w-24 h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-3xl">
-            {facultyUser.name.charAt(0)}
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-gray-800">{facultyUser.name}</h2>
-            <p className="text-indigo-600 font-medium">{facultyUser.facultyRole} - {facultyUser.department}</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div>
-            <h3 className="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Personal Information</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-500 mb-1">Bio</label>
-                <textarea 
-                  className="w-full border border-gray-300 rounded p-3 text-gray-700 h-32 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                  placeholder="Enter your bio..."
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Academic Details</h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-500 mb-1">Qualifications & Experience</label>
-                <textarea 
-                  className="w-full border border-gray-300 rounded p-3 text-gray-700 h-32 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                  placeholder="Enter your academic details..."
-                  value={academicDetails}
-                  onChange={(e) => setAcademicDetails(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
-          <div>
-            <h3 className="text-lg font-bold text-gray-800 mb-4 border-b pb-2">AI Score</h3>
-            <div className="flex items-center gap-4">
-              <div className="w-full bg-gray-200 rounded-full h-4">
-                <div className="bg-purple-500 h-4 rounded-full" style={{ width: `${facultyUser.aiScore ?? 100}%` }}></div>
-              </div>
-              <span className="font-bold text-purple-600">{facultyUser.aiScore ?? 100}/100</span>
-            </div>
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Academic Score</h3>
-            <div className="flex items-center gap-4">
-              <div className="w-full bg-gray-200 rounded-full h-4">
-                <div className="bg-orange-500 h-4 rounded-full" style={{ width: `${facultyUser.academicScore ?? 100}%` }}></div>
-              </div>
-              <span className="font-bold text-orange-600">{facultyUser.academicScore ?? 100}/100</span>
-            </div>
-          </div>
-        </div>
-        <div className="mt-6 flex justify-end">
-          <button onClick={handleSaveProfile} className="bg-indigo-600 text-white px-6 py-2 rounded font-bold hover:bg-indigo-700 transition">Save Profile</button>
-        </div>
-      </div>
-    );
+    return <FacultyProfile user={user} setUser={setUser} setFacultyList={setFacultyList} showSuccess={showSuccess} showError={showError} updateFacultyProfile={updateFacultyProfile} />;
   };
 
   const renderAttendanceUI = () => {
@@ -1948,8 +1909,8 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
     if (view === 'hall_tickets') return renderHallTickets();
     if (view === 'warden_hostel') return renderWardenHostel();
     if (view === 'office_mgmt') return renderOfficeMgmt();
-    if (view === 'timetable') return <TimetableEditor user={user} departments={Object.values(Department)} />;
-    if (view === 'status') return <StatusViewer facultyList={facultyList} departments={Object.values(Department)} />;
+    if (view === 'timetable') return <TimetableEditor user={user} departments={Object.values(Department)} subjects={subjects} showSuccess={showSuccess} showError={showError} />;
+    if (view === 'status') return <StatusViewer user={user} facultyList={facultyList} departments={Object.values(Department)} />;
     
     if (view === 'faculty_list' && (user.role === UserRole.PRINCIPAL || (user as Faculty).facultyRole === FacultyRole.HOD)) {
       if (selectedFaculty) {
@@ -2055,9 +2016,9 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
 
       // Refactored Faculty Directory: grouped by department with search
       const filteredFaculties = facultyList.filter(f => 
-        (f.name.toLowerCase().includes(facultySearch.toLowerCase()) || 
-         f.department.toLowerCase().includes(facultySearch.toLowerCase()) ||
-         f.facultyRole.toLowerCase().includes(facultySearch.toLowerCase()))
+        (f.name?.toLowerCase().includes(facultySearch.toLowerCase()) || 
+         f.department?.toLowerCase().includes(facultySearch.toLowerCase()) ||
+         f.facultyRole?.toLowerCase().includes(facultySearch.toLowerCase()))
       );
 
       // Group faculties by department
@@ -2758,12 +2719,14 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
                <Users size={16} className="inline mr-2"/> Manage
              </button>
            )}
-           <button 
+           {user.role !== UserRole.PRINCIPAL && (
+             <button 
                onClick={() => setView('timetable')} 
                className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'timetable' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
              >
                <Calendar size={16} className="inline mr-2"/> Time Table
              </button>
+           )}
              <button 
                onClick={() => setView('status')} 
                className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'status' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
@@ -2784,19 +2747,209 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
   );
 };
 
+const FacultyProfile = ({ user, setUser, setFacultyList, showSuccess, showError, updateFacultyProfile }: any) => {
+  const [editMode, setEditMode] = useState(false);
+  const [formData, setFormData] = useState({
+    phone: user.phone || '',
+    email: user.email || '',
+    experienceYears: user.experienceYears || 0
+  });
+
+  const handleSave = async () => {
+    try {
+      await updateFacultyProfile(user.facultyId, formData);
+      const updatedUser = { ...user, ...formData };
+      setUser(updatedUser);
+      setFacultyList((prev: any) => prev.map((f: any) => f.id === user.id ? updatedUser : f));
+      setEditMode(false);
+      showSuccess('Profile updated successfully!');
+    } catch (err: any) {
+      showError(err.message || 'Failed to update profile');
+    }
+  };
+
+  return (
+    <div className="bg-white rounded-xl shadow-lg p-8 animate-fade-in">
+      <div className="flex justify-between items-center mb-6 border-b pb-4">
+        <h2 className="text-2xl font-bold text-indigo-900">My Profile</h2>
+        <button 
+          onClick={() => editMode ? handleSave() : setEditMode(true)} 
+          className="bg-indigo-600 text-white px-4 py-2 rounded font-bold hover:bg-indigo-700 transition shadow-sm">
+          {editMode ? 'Save Changes' : 'Edit Profile'}
+        </button>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="space-y-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
+          <h3 className="font-bold text-gray-700 mb-2 border-b pb-1">Academic Information (Read Only)</h3>
+          <p><span className="font-medium text-gray-500">Name:</span> {user.name}</p>
+          <p><span className="font-medium text-gray-500">Username:</span> {user.username}</p>
+          <p><span className="font-medium text-gray-500">Department:</span> {user.department}</p>
+          <p><span className="font-medium text-gray-500">Designation:</span> {user.facultyRole || user.role}</p>
+          <p><span className="font-medium text-gray-500">Qualification:</span> {user.academicDetails}</p>
+          <p><span className="font-medium text-gray-500">Joining Date:</span> {user.joiningDate}</p>
+        </div>
+        
+        <div className="space-y-4">
+          <h3 className="font-bold text-gray-700 mb-2 border-b pb-1">Editable Details</h3>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Email</label>
+            <input type="email" disabled={!editMode} value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Phone</label>
+            <input type="text" disabled={!editMode} value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Experience (Years)</label>
+            <input type="number" disabled={!editMode} value={formData.experienceYears} onChange={e => setFormData({...formData, experienceYears: parseInt(e.target.value) || 0})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8 border-t pt-6">
+        <div>
+          <h3 className="text-lg font-bold text-gray-800 mb-4 pb-2">AI Score</h3>
+          <div className="flex items-center gap-4">
+            <div className="w-full bg-gray-200 rounded-full h-4">
+              <div className="bg-purple-500 h-4 rounded-full" style={{ width: `${user.aiScore ?? 100}%` }}></div>
+            </div>
+            <span className="font-bold text-purple-600">{user.aiScore ?? 100}/100</span>
+          </div>
+        </div>
+        <div>
+          <h3 className="text-lg font-bold text-gray-800 mb-4 pb-2">Academic Score</h3>
+          <div className="flex items-center gap-4">
+            <div className="w-full bg-gray-200 rounded-full h-4">
+              <div className="bg-orange-500 h-4 rounded-full" style={{ width: `${user.academicScore ?? 100}%` }}></div>
+            </div>
+            <span className="font-bold text-orange-600">{user.academicScore ?? 100}/100</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const StudentProfile = ({ user, setUser, setStudents, showSuccess, showError, updateStudentProfile, ResidentialStatus }: any) => {
+  const [editMode, setEditMode] = useState(false);
+  const [formData, setFormData] = useState({
+    phone: user.phone || '',
+    email: user.email || '',
+    bloodGroup: user.bloodGroup || '',
+    residentialStatus: user.residentialStatus || '',
+    roomNumber: user.roomNumber || '',
+    busNumber: user.busNumber || '',
+    currentAddress: user.currentAddress || '',
+    fatherName: user.fatherName || '',
+    guardianContact: user.guardianContact || ''
+  });
+
+  const handleSave = async () => {
+    try {
+      await updateStudentProfile(user.rollNo, formData);
+      const updatedUser = { ...user, ...formData };
+      setUser(updatedUser);
+      setStudents((prev: any) => prev.map((s: any) => s.id === user.id ? updatedUser : s));
+      setEditMode(false);
+      showSuccess('Profile updated successfully!');
+    } catch (err: any) {
+      showError(err.message || 'Failed to update profile');
+    }
+  };
+
+  return (
+    <div className="bg-white rounded-xl shadow-lg p-8 animate-fade-in">
+      <div className="flex justify-between items-center mb-6 border-b pb-4">
+        <h2 className="text-2xl font-bold text-indigo-900">My Profile</h2>
+        <button 
+          onClick={() => editMode ? handleSave() : setEditMode(true)} 
+          className="bg-indigo-600 text-white px-4 py-2 rounded font-bold hover:bg-indigo-700 transition shadow-sm">
+          {editMode ? 'Save Changes' : 'Edit Profile'}
+        </button>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="space-y-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
+          <h3 className="font-bold text-gray-700 mb-2 border-b pb-1">Academic Information (Read Only)</h3>
+          <p><span className="font-medium text-gray-500">Roll No:</span> {user.rollNo}</p>
+          <p><span className="font-medium text-gray-500">Department:</span> {user.department}</p>
+          <p><span className="font-medium text-gray-500">Class:</span> {user.collegeClass} (Sec {user.section})</p>
+        </div>
+        
+        <div className="space-y-4">
+          <h3 className="font-bold text-gray-700 mb-2 border-b pb-1">Contact Details</h3>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Email</label>
+            <input type="email" disabled={!editMode} value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Phone</label>
+            <input type="text" disabled={!editMode} value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Blood Group</label>
+            <input type="text" disabled={!editMode} value={formData.bloodGroup} onChange={e => setFormData({...formData, bloodGroup: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+        
+        <div className="space-y-4">
+          <h3 className="font-bold text-gray-700 mb-2 border-b pb-1">Accommodation Details</h3>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Type</label>
+            <select disabled={!editMode} value={formData.residentialStatus} onChange={e => setFormData({...formData, residentialStatus: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500">
+              <option value="DAY_SCHOLAR">Day Scholar</option>
+              <option value="HOSTELER">Hosteler</option>
+            </select>
+          </div>
+          {formData.residentialStatus === 'HOSTELER' ? (
+            <div>
+              <label className="block text-sm font-medium text-gray-500 mb-1">Room Number</label>
+              <input type="text" disabled={!editMode} value={formData.roomNumber} onChange={e => setFormData({...formData, roomNumber: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          ) : (
+            <div>
+              <label className="block text-sm font-medium text-gray-500 mb-1">Bus Number</label>
+              <input type="text" disabled={!editMode} value={formData.busNumber} onChange={e => setFormData({...formData, busNumber: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          )}
+        </div>
+        
+        <div className="space-y-4">
+          <h3 className="font-bold text-gray-700 mb-2 border-b pb-1">Parent/Guardian Information</h3>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Father/Guardian Name</label>
+            <input type="text" disabled={!editMode} value={formData.fatherName} onChange={e => setFormData({...formData, fatherName: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Guardian Contact</label>
+            <input type="text" disabled={!editMode} value={formData.guardianContact} onChange={e => setFormData({...formData, guardianContact: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-500 mb-1">Address</label>
+            <textarea disabled={!editMode} value={formData.currentAddress} onChange={e => setFormData({...formData, currentAddress: e.target.value})} className="w-full border p-2 rounded bg-gray-50 disabled:bg-gray-100 focus:ring-2 focus:ring-indigo-500" rows={2} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 // 4. Student Dashboard
 const StudentDashboard = ({ 
     user, submissions, facultyList, gatePassRequests, onUpload, onSendMessage, onSendGatePassRequest,
-    studentSubjects, hallTicketRequests, setHallTicketRequests, showSuccess, showError
+    studentSubjects, hallTicketRequests, setHallTicketRequests, showSuccess, showError,
+    setUser, setStudents
   }: { 
     user: Student, submissions: Submission[], facultyList: Faculty[], gatePassRequests: GatePassRequest[],
     onUpload: (sub: Submission) => void, onSendMessage: (toId: string, content: string) => void,
     onSendGatePassRequest: (req: GatePassRequest) => void,
     studentSubjects: StudentSubject[], hallTicketRequests: HallTicketRequest[], setHallTicketRequests: React.Dispatch<React.SetStateAction<HallTicketRequest[]>>,
-    showSuccess: (msg: string) => void, showError: (msg: string) => void
+    showSuccess: (msg: string) => void, showError: (msg: string) => void,
+    setUser: any, setStudents: any
   }) => {
   
-  const [view, setView] = useState<'home' | 'requests' | 'no_dues' | 'status'>('home');
+  const [view, setView] = useState<'home' | 'requests' | 'no_dues' | 'status' | 'profile'>('home');
   // FAB State
   const [showFabMenu, setShowFabMenu] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -3046,6 +3199,7 @@ const StudentDashboard = ({
         </div>
         <div className="flex flex-wrap bg-white rounded-lg p-1 shadow-sm border gap-1">
           <button onClick={() => setView('home')} className={`px-4 py-2 rounded-md text-sm font-bold transition ${view === 'home' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}>Dashboard</button>
+          <button onClick={() => setView('profile')} className={`px-4 py-2 rounded-md text-sm font-bold transition ${view === 'profile' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}>Profile</button>
           <button onClick={() => setView('requests')} className={`px-4 py-2 rounded-md text-sm font-bold transition ${view === 'requests' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}>Requests</button>
           <button onClick={() => setView('no_dues')} className={`px-4 py-2 rounded-md text-sm font-bold transition ${view === 'no_dues' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}>No Dues</button>
           <button onClick={() => setView('status')} className={`px-4 py-2 rounded-md text-sm font-bold transition ${view === 'status' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}>Status</button>
@@ -3249,6 +3403,7 @@ const StudentDashboard = ({
         </div>
       </div>
       )}
+      {view === 'profile' && <StudentProfile user={user} setUser={setUser} setStudents={setStudents} showSuccess={showSuccess} showError={showError} updateStudentProfile={updateStudentProfile} ResidentialStatus={ResidentialStatus} />}
       {view === 'requests' && renderRequests()}
       {view === 'no_dues' && renderNoDues()}
 
@@ -3408,27 +3563,96 @@ export const getCurrentPeriod = (timeStr?: string): { name: string, isBreak: boo
   return { name: 'FREE', isBreak: true };
 };
 
-export const TimetableEditor = ({ user, showSuccess, showError, departments }: any) => {
-  const [timetable, setTimetable] = useState<Record<string, Record<string, string>>>(user.timetable || {});
+export const TimetableEditor = ({ user, showSuccess, showError, departments, subjects = [] }: any) => {
+  const [entries, setEntries] = useState<TimetableDBEntry[]>([]);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saturdayMapping, setSaturdayMapping] = useState<string>(
     departments?.find((d: any) => d.departmentCode === user.department)?.saturdayMapping || 'Holiday'
   );
+  
+  const [editingCell, setEditingCell] = useState<{day: string, periodId: string} | null>(null);
+  const [modalData, setModalData] = useState<{year: string, section: string, subjectId: string, roomNumber: string}>({
+    year: 'I Year', section: 'A', subjectId: '', roomNumber: ''
+  });
 
-  const handleCellChange = (day: string, periodId: string, val: string) => {
-    setTimetable(prev => ({
-      ...prev,
-      [day]: {
-        ...(prev[day] || {}),
-        [periodId]: val
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true);
+      try {
+        const data = await fetchFacultyTimetableFromDB(user.id);
+        setEntries(data as any);
+      } catch (err: any) {
+        showError(err.message);
+      } finally {
+        setLoading(false);
       }
-    }));
+    };
+    loadData();
+  }, [user.id, showError]);
+
+  const handleCellClick = (day: string, periodId: string) => {
+    const existing = entries.find(e => e.dayOfWeek === day && e.timeSlot === periodId);
+    if (existing) {
+      setModalData({
+        year: existing.year,
+        section: existing.section,
+        subjectId: existing.subjectId || '',
+        roomNumber: existing.roomNumber || ''
+      });
+    } else {
+      setModalData({ year: 'I Year', section: 'A', subjectId: '', roomNumber: '' });
+    }
+    setEditingCell({ day, periodId });
+  };
+
+  const handleModalSave = () => {
+    if (!editingCell) return;
+    
+    setEntries(prev => {
+      const filtered = prev.filter(e => !(e.dayOfWeek === editingCell.day && e.timeSlot === editingCell.periodId));
+      if (!modalData.subjectId && !modalData.roomNumber) {
+        // If they empty it, we just remove it
+        return filtered;
+      }
+      
+      const newEntry: TimetableDBEntry = {
+        departmentId: departments?.find((d: any) => d.departmentCode === user.department)?.id,
+        year: modalData.year,
+        section: modalData.section,
+        dayOfWeek: editingCell.day,
+        timeSlot: editingCell.periodId,
+        subjectId: modalData.subjectId,
+        facultyId: user.id,
+        roomNumber: modalData.roomNumber
+      };
+      
+      return [...filtered, newEntry];
+    });
+    setEditingCell(null);
+  };
+  
+  const handleModalClear = () => {
+    if (!editingCell) return;
+    setEntries(prev => prev.filter(e => !(e.dayOfWeek === editingCell.day && e.timeSlot === editingCell.periodId)));
+    setEditingCell(null);
   };
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      await updateFacultyTimetable(user.id, timetable);
+      // transform to db snake_case if necessary
+      const dbEntries = entries.map(e => ({
+        department_id: e.departmentId || null,
+        year: e.year,
+        section: e.section,
+        day_of_week: e.dayOfWeek,
+        time_slot: e.timeSlot,
+        subject_id: e.subjectId || null,
+        faculty_id: e.facultyId,
+        room_number: e.roomNumber || ''
+      }));
+      await updateFacultyTimetable(user.id, dbEntries);
       if (user.facultyRole === 'HOD') {
         const dept = departments?.find((d: any) => d.departmentCode === user.department);
         if (dept) {
@@ -3436,14 +3660,17 @@ export const TimetableEditor = ({ user, showSuccess, showError, departments }: a
         }
       }
       showSuccess("Timetable saved successfully!");
-      // Optionally update user local state
-      user.timetable = timetable;
     } catch (e: any) {
       showError(e.message);
     } finally {
       setSaving(false);
     }
   };
+
+  if (loading) return <div className="p-8 text-center text-gray-500">Loading timetable...</div>;
+
+
+
 
   return (
     <div className="bg-white p-6 rounded-xl shadow-md">
@@ -3486,39 +3713,109 @@ export const TimetableEditor = ({ user, showSuccess, showError, departments }: a
             {DAYS.map(day => (
               <tr key={day}>
                 <td className="p-3 border font-medium bg-gray-50">{day}</td>
-                {PERIODS.map(p => (
-                  <td key={p.id} className="p-2 border text-center relative group">
-                    <input 
-                      type="text" 
-                      placeholder="e.g. III-CSE-D"
-                      className="w-full text-center border-none bg-transparent focus:ring-1 focus:ring-indigo-500 rounded p-1 text-sm"
-                      value={timetable[day]?.[p.id] || ''}
-                      onChange={e => handleCellChange(day, p.id, e.target.value)}
-                    />
-                  </td>
-                ))}
+                {PERIODS.map(p => {
+                  const cellData = entries.find(e => e.dayOfWeek === day && e.timeSlot === p.id);
+                  const subj = subjects.find((s: any) => s.id === cellData?.subjectId);
+                  return (
+                    <td 
+                      key={p.id} 
+                      className="p-2 border text-center relative group cursor-pointer hover:bg-indigo-50 transition"
+                      onClick={() => handleCellClick(day, p.id)}
+                    >
+                      {cellData ? (
+                        <div className="flex flex-col text-xs">
+                          <span className="font-bold text-indigo-700">{subj?.code || cellData.subjectId || 'Unknown'}</span>
+                          <span className="text-gray-600">{cellData.year} - {cellData.section}</span>
+                          <span className="text-gray-400">Rm: {cellData.roomNumber}</span>
+                        </div>
+                      ) : (
+                        <span className="text-gray-300 text-xs italic">Empty</span>
+                      )}
+                    </td>
+                  )
+                })}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {editingCell && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-96 max-w-full">
+            <h3 className="text-lg font-bold mb-4">
+              Edit {editingCell.day} - {PERIODS.find(p => p.id === editingCell.periodId)?.name}
+            </h3>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Year</label>
+                <select className="w-full border rounded p-2" value={modalData.year} onChange={e => setModalData({...modalData, year: e.target.value})}>
+                  <option value="I Year">I Year</option>
+                  <option value="II Year">II Year</option>
+                  <option value="III Year">III Year</option>
+                  <option value="IV Year">IV Year</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Section</label>
+                <select className="w-full border rounded p-2" value={modalData.section} onChange={e => setModalData({...modalData, section: e.target.value})}>
+                  {Object.values(Section).map(s => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Subject</label>
+                <select className="w-full border rounded p-2" value={modalData.subjectId} onChange={e => setModalData({...modalData, subjectId: e.target.value})}>
+                  <option value="">Select a Subject...</option>
+                  {subjects.map((s: any) => (
+                    <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Room Number</label>
+                <input type="text" className="w-full border rounded p-2" placeholder="e.g. 101" value={modalData.roomNumber} onChange={e => setModalData({...modalData, roomNumber: e.target.value})} />
+              </div>
+            </div>
+            <div className="flex justify-between mt-6 pt-4 border-t">
+              <button onClick={handleModalClear} className="text-red-500 font-medium hover:bg-red-50 px-3 py-1 rounded">Clear Slot</button>
+              <div className="space-x-2">
+                <button onClick={() => setEditingCell(null)} className="text-gray-500 font-medium hover:bg-gray-100 px-3 py-1 rounded">Cancel</button>
+                <button onClick={handleModalSave} className="bg-indigo-600 text-white font-medium hover:bg-indigo-700 px-4 py-1 rounded">Apply</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
 
-export const StatusViewer = ({ facultyList, departments }: any) => {
-  // Logic to calculate status based on current time
+
+
+export const StatusViewer = ({ user, facultyList, departments }: any) => {
   const now = new Date();
   const dayIndex = now.getDay();
   let dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayIndex];
   const { name: currentPeriod, isBreak } = getCurrentPeriod();
+
+  const sortedFacultyList = [...facultyList].sort((a, b) => {
+    const aIsMyDept = a.department === (user as any).department;
+    const bIsMyDept = b.department === (user as any).department;
+    if (aIsMyDept && !bIsMyDept) return -1;
+    if (!aIsMyDept && bIsMyDept) return 1;
+    const aDept = a.department || '';
+    const bDept = b.department || '';
+    if (aDept < bDept) return -1;
+    if (aDept > bDept) return 1;
+    return (a.name || '').localeCompare(b.name || '');
+  });
 
   return (
     <div className="bg-white p-6 rounded-xl shadow-md">
       <h2 className="text-xl font-bold text-gray-800 mb-6 flex items-center gap-2"><Clock className="text-indigo-600" /> Live Faculty Status</h2>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {facultyList.map((faculty: any) => {
+        {sortedFacultyList.map((faculty: any) => {
           let statusText = 'FREE';
           
           if (isBreak) {
@@ -3565,8 +3862,6 @@ export const StatusViewer = ({ facultyList, departments }: any) => {
   );
 };
 
-
-// 6. Main App Shell
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [principal, setPrincipal] = useState<Principal | null>(null);
@@ -3617,8 +3912,8 @@ export default function App() {
           supabase.from('departments').select('*')
         ]);
         
-        if (st) setStudents(st.map((s: any) => ({ ...s, id: s.user_id, regNo: s.user_id, rollNo: s.roll_number, name: s.full_name, department: s.departments?.department_code, collegeClass: s.year, section: s.section, residentialStatus: s.accommodation_type, performanceScore: s.attendance_percentage, cgpa: s.cgpa, bloodGroup: s.blood_group, fatherName: s.parent_names, guardianContact: s.parent_phone_numbers, permanentAddress: s.address })));
-        if (fa) setFacultyList(fa.map((f: any) => ({ ...f, id: f.faculty_id, username: f.user_id, name: f.full_name, department: f.departments?.department_code, facultyRole: f.designation, role: f.role, academicDetails: f.qualification, email: f.email, phone: f.phone })));
+        if (st) setStudents(st.map((s: any) => ({ ...s, id: s.user_id, regNo: s.user_id, rollNo: s.roll_number, name: s.full_name, department: s.departments?.department_code, collegeClass: s.year, section: s.section, residentialStatus: s.accommodation_type === 'hosteler' ? ResidentialStatus.HOSTELER : ResidentialStatus.DAY_SCHOLAR, performanceScore: s.attendance_percentage, cgpa: s.cgpa, bloodGroup: s.blood_group, fatherName: s.parent_names, guardianContact: s.parent_phone_numbers, permanentAddress: s.address, currentAddress: s.address, roomNumber: s.room_number, busNumber: s.bus_number })));
+        if (fa) setFacultyList(fa.map((f: any) => ({ ...f, id: f.faculty_id, username: f.user_id, name: f.full_name, department: f.departments?.department_code, facultyRole: f.designation, role: f.role, academicDetails: f.qualification, email: f.email, phone: f.phone, experienceYears: f.experience_years, joiningDate: f.joining_date })));
         if (pr && pr.length > 0) { const p = pr[0]; setPrincipal({ ...p, id: p.faculty_id, username: p.user_id, name: p.full_name, department: p.departments?.department_code, role: p.role } as any); }
         if (sub) setSubjects(sub.map((s: any) => ({ ...s, id: s.subject_id, name: s.subject_name, code: s.subject_code, department: s.departments?.department_code, semester: s.semester?.toString() })));
         if (fmap) setFacultyMappings(fmap.map((m: any) => ({ ...m, id: m.id, facultyId: m.faculty_id, subjectId: m.subject_id, collegeClass: m.year, department: m.departments?.department_code, section: m.section })));
@@ -3750,6 +4045,8 @@ export default function App() {
             setHallTicketRequests={setHallTicketRequests}
             showSuccess={showSuccess}
             showError={showError}
+            setUser={setUser}
+            setStudents={setStudents}
           />
         )}
       </motion.main>

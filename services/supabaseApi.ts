@@ -76,6 +76,12 @@ export const loginUser = async (role: UserRole, idStr: string, passwordStr: stri
       email: authData.email,
       phone: authData.phone,
       mustChangePassword: authData.must_change_password,
+      bloodGroup: authData.blood_group,
+      roomNumber: authData.room_number,
+      busNumber: authData.bus_number,
+      currentAddress: authData.address,
+      fatherName: authData.parent_names,
+      guardianContact: authData.parent_phone_numbers,
     } as unknown as Student;
   } 
   else if (role === UserRole.FACULTY || role === UserRole.WARDEN || role === UserRole.PRINCIPAL) {
@@ -103,6 +109,10 @@ export const loginUser = async (role: UserRole, idStr: string, passwordStr: stri
       email: authData.email,
       phone: authData.phone,
       mustChangePassword: authData.must_change_password,
+      username: authData.user_id,
+      academicDetails: authData.qualification,
+      experienceYears: authData.experience_years,
+      joiningDate: authData.joining_date,
     } as unknown as Faculty;
   }
   
@@ -520,8 +530,44 @@ export const addFacultyToDB = async (faculty: any) => {
 
 export const updateStudentProfile = async (rollNo: string, updates: any) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
-  const { error } = await supabase.from('students').update(updates).eq('roll_number', rollNo);
+  
+  const dbUpdates: any = {};
+  if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
+  if (updates.email !== undefined) dbUpdates.email = updates.email;
+  if (updates.bloodGroup !== undefined) dbUpdates.blood_group = updates.bloodGroup;
+  
+  if (updates.residentialStatus !== undefined) {
+      const isHosteler = updates.residentialStatus.toLowerCase() === 'hosteler';
+      dbUpdates.accommodation_type = isHosteler ? 'hosteler' : 'dayscholar';
+      
+      // Enforce DB check constraints
+      if (isHosteler) {
+          dbUpdates.room_number = updates.roomNumber || 'N/A'; // Provide default if empty
+          dbUpdates.bus_number = null; // MUST be null for hosteler
+      } else {
+          dbUpdates.bus_number = updates.busNumber || 'N/A'; // Provide default if empty
+          dbUpdates.room_number = null; // MUST be null for dayscholar
+      }
+  }
+
+  if (updates.currentAddress !== undefined) dbUpdates.address = updates.currentAddress;
+  if (updates.fatherName !== undefined) dbUpdates.parent_names = updates.fatherName;
+  if (updates.guardianContact !== undefined) dbUpdates.parent_phone_numbers = updates.guardianContact;
+
+  const { error } = await supabase.from('students').update(dbUpdates).eq('roll_number', rollNo);
   if (error) throw new Error('Failed to update profile: ' + error.message);
+};
+
+export const updateFacultyProfile = async (facultyId: string, updates: any) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  const dbUpdates: any = {};
+  if (updates.email !== undefined) dbUpdates.email = updates.email;
+  if (updates.phone !== undefined) dbUpdates.phone = updates.phone;
+  if (updates.experienceYears !== undefined) dbUpdates.experience_years = updates.experienceYears;
+
+  const { error } = await supabase.from('faculties').update(dbUpdates).eq('faculty_id', facultyId);
+  if (error) throw new Error('Failed to update faculty profile: ' + error.message);
 };
 
 
@@ -779,14 +825,52 @@ export const addClassAdvisorMappingToDB = async (facultyId: string, department: 
   if (error) throw new Error('Failed to map faculty: ' + error.message);
 };
 
-export const updateFacultyTimetable = async (facultyId: string, timetable: Record<string, Record<string, string>>) => {
+export const updateFacultyTimetable = async (facultyId: string, entries: any[]) => {
   if (!isSupabaseConfigured()) return;
-  const { error } = await supabase.from('faculties').update({ timetable }).eq('faculty_id', facultyId);
-  if (error) throw error;
+  
+  // 1. Delete existing entries for this faculty
+  const { error: deleteError } = await supabase.from('timetables').delete().eq('faculty_id', facultyId);
+  if (deleteError) throw new Error('Failed to clear old timetable: ' + deleteError.message);
+  
+  // 2. Insert new entries
+  if (entries.length > 0) {
+    const { error: insertError } = await supabase.from('timetables').insert(entries);
+    if (insertError) throw new Error('Failed to save new timetable: ' + insertError.message);
+  }
+};
+
+export const fetchFacultyTimetableFromDB = async (facultyId: string) => {
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await supabase.from('timetables').select('*').eq('faculty_id', facultyId);
+  if (error) throw new Error('Failed to fetch timetable: ' + error.message);
+  
+  return data.map(d => ({
+    id: d.id,
+    departmentId: d.department_id,
+    year: d.year,
+    section: d.section,
+    dayOfWeek: d.day_of_week,
+    timeSlot: d.time_slot,
+    subjectId: d.subject_id,
+    facultyId: d.faculty_id,
+    roomNumber: d.room_number
+  }));
 };
 
 export const updateSaturdayMapping = async (departmentCode: string, mapping: string) => {
   if (!isSupabaseConfigured()) return;
   const { error } = await supabase.from('departments').update({ saturday_mapping: mapping }).eq('department_code', departmentCode);
   if (error) throw error;
+};
+
+export const deleteStudentFromDB = async (userId: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  const { error } = await supabase.from('students').delete().eq('user_id', userId);
+  if (error) throw new Error('Failed to delete student: ' + error.message);
+};
+
+export const deleteFacultyFromDB = async (userId: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  const { error } = await supabase.from('faculties').delete().eq('faculty_id', userId);
+  if (error) throw new Error('Failed to delete faculty: ' + error.message);
 };
