@@ -22,7 +22,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
 import { supabase } from './supabase';
-import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, addFacultySubjectMappingToDB } from './services/supabaseApi';
+import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB } from './services/supabaseApi';
 
 // --- COMPONENTS ---
 
@@ -741,18 +741,38 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
     if (!newMapping.facultyId || !newMapping.subjectId) return;
     
     if (editingMapping) {
-      // NOTE: We don't have an updateMappingToDB yet, so this only updates locally for now.
-      const mapping: FacultyClassMapping = {
-        id: editingMapping.id,
-        facultyId: newMapping.facultyId,
-        subjectId: newMapping.subjectId,
-        department: (user as Faculty).department,
-        collegeClass: newMapping.collegeClass || 'I Year',
-        section: newMapping.section || Section.A
-      };
-      setFacultyMappings(prev => prev.map(m => m.id === editingMapping.id ? mapping : m));
-      setEditingMapping(null);
-      showSuccess("Mapping Updated Successfully");
+      try {
+        const dbMap = await updateFacultySubjectMappingToDB(
+          editingMapping.id,
+          newMapping.facultyId,
+          newMapping.subjectId,
+          (user as Faculty).department,
+          newMapping.collegeClass || 'I Year',
+          newMapping.section || Section.A
+        );
+        
+        const mappedMap: FacultyClassMapping = {
+          id: dbMap.id,
+          facultyId: dbMap.faculty_id,
+          subjectId: dbMap.subject_id,
+          department: dbMap.departments?.department_code,
+          collegeClass: dbMap.year,
+          section: dbMap.section
+        };
+        
+        setFacultyMappings(prev => prev.map(m => m.id === editingMapping.id ? mappedMap : m));
+        setEditingMapping(null);
+        showSuccess("Mapping Updated & No Dues Generated Successfully");
+        
+        // Automatically fetch new student subjects (No Dues) so they show up immediately
+        const { data: ssub } = await supabase.from('student_subjects').select('*');
+        if (ssub) {
+          setStudentSubjects(ssub.map((s: any) => ({ ...s, id: s.id, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status, subjectName: s.subject_name })));
+        }
+      } catch (err: any) {
+        showError(err.message || "Failed to update mapping");
+        return;
+      }
     } else {
       try {
         const dbMap = await addFacultySubjectMappingToDB(
@@ -794,7 +814,7 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
   };
 
   // Confirm Delete
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!itemToDelete) return;
     const { id, type } = itemToDelete;
     if (type === 'student') {
@@ -807,7 +827,13 @@ classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.Set
       // Also remove mappings for this subject
       setFacultyMappings(prev => prev.filter(m => m.subjectId !== id));
     } else if (type === 'mapping') {
-      setFacultyMappings(prev => prev.filter(m => m.id !== id));
+        try {
+          await deleteFacultySubjectMappingToDB(id);
+          setFacultyMappings(prev => prev.filter(m => m.id !== id));
+          showSuccess("Mapping deleted successfully!");
+        } catch (err: any) {
+          showError(err.message || "Failed to delete mapping");
+        }
     } else if (type === 'class_advisor') {
       setClassAdvisors((prev: ClassAdvisorMapping[]) => prev.filter(a => a.id !== id));
     }

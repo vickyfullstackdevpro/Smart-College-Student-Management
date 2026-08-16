@@ -705,6 +705,52 @@ export const addFacultySubjectMappingToDB = async (facultyId: string, subjectId:
   return mappingData;
 };
 
+export const updateFacultySubjectMappingToDB = async (id: string, facultyId: string, subjectId: string, department: string, collegeClass: string, section: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', department).single();
+  if (!deptData) throw new Error('Department not found');
+
+  const { data: mappingData, error: mapErr } = await supabase.from('faculty_subject_mappings').update({
+    faculty_id: facultyId,
+    subject_id: subjectId,
+    department_id: deptData.id,
+    year: collegeClass,
+    section: section
+  }).eq('id', id).select('*, departments(department_code)').single();
+  
+  if (mapErr) throw new Error('Failed to update mapping: ' + mapErr.message);
+
+  const { data: subData } = await supabase.from('subjects').select('subject_name').eq('subject_id', subjectId).single();
+  const subjectName = subData?.subject_name || 'Unknown Subject';
+
+  const { data: students } = await supabase.from('students')
+    .select('roll_number')
+    .eq('department_id', deptData.id)
+    .eq('year', collegeClass)
+    .eq('section', section);
+
+  if (students && students.length > 0) {
+    const studentSubjectsToInsert = students.map((s: any) => ({
+      student_id: s.roll_number,
+      subject_id: subjectId,
+      subject_name: subjectName,
+      faculty_id: facultyId,
+      no_due_status: 'PENDING'
+    }));
+    
+    await supabase.from('student_subjects').upsert(studentSubjectsToInsert, { onConflict: 'student_id, subject_id', ignoreDuplicates: true });
+  }
+
+  return mappingData;
+};
+
+export const deleteFacultySubjectMappingToDB = async (id: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  const { error } = await supabase.from('faculty_subject_mappings').delete().eq('id', id);
+  if (error) throw new Error('Failed to delete mapping: ' + error.message);
+};
+
 export const addClassAdvisorMappingToDB = async (facultyId: string, department: string, collegeClass: string, section: string) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
   
