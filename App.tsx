@@ -855,13 +855,17 @@ const FacultyDashboard = ({
       // Also remove mappings for this subject
       setFacultyMappings(prev => prev.filter(m => m.subjectId !== id));
     } else if (type === 'mapping') {
-        try {
-          await deleteFacultySubjectMappingToDB(id);
-          setFacultyMappings(prev => prev.filter(m => m.id !== id));
-          showSuccess("Mapping deleted successfully!");
-        } catch (err: any) {
-          showError(err.message || "Failed to delete mapping");
+      try {
+        await deleteFacultySubjectMappingToDB(id);
+        setFacultyMappings(prev => prev.filter(m => m.id !== id));
+        const { data: ssub } = await supabase.from('student_subjects').select('*');
+        if (ssub) {
+          setStudentSubjects(ssub.map((s: any) => ({ ...s, id: s.id, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status, subjectName: s.subject_name })));
         }
+        showSuccess("Mapping deleted successfully!");
+      } catch (err: any) {
+        showError(err.message || "Failed to delete mapping");
+      }
     } else if (type === 'class_advisor') {
       setClassAdvisors((prev: ClassAdvisorMapping[]) => prev.filter(a => a.id !== id));
     }
@@ -2238,6 +2242,28 @@ const FacultyDashboard = ({
                     <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded">
                       <span className="font-bold text-gray-500">Residential Status:</span> {selectedStudent.residentialStatus}
                     </div>
+                    <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded">
+                      <span className="font-bold text-gray-500">Blood Group:</span> {selectedStudent.bloodGroup || 'N/A'}
+                    </div>
+                    <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded">
+                      <span className="font-bold text-gray-500">Father Name:</span> {selectedStudent.fatherName || 'N/A'}
+                    </div>
+                    <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded">
+                      <span className="font-bold text-gray-500">Guardian Contact:</span> {selectedStudent.guardianContact || 'N/A'}
+                    </div>
+                    <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded md:col-span-2">
+                      <span className="font-bold text-gray-500">Address:</span> {selectedStudent.currentAddress || 'N/A'}
+                    </div>
+                    {selectedStudent.residentialStatus === ResidentialStatus.HOSTELER && (
+                      <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded">
+                        <span className="font-bold text-gray-500">Room Number:</span> {selectedStudent.roomNumber || 'N/A'}
+                      </div>
+                    )}
+                    {selectedStudent.residentialStatus === ResidentialStatus.DAY_SCHOLAR && (
+                      <div className="flex items-center gap-3 text-gray-700 bg-gray-50 p-3 rounded">
+                        <span className="font-bold text-gray-500">Bus Number:</span> {selectedStudent.busNumber || 'N/A'}
+                      </div>
+                    )}
                   </div>
                </div>
 
@@ -3903,7 +3929,10 @@ export const StatusViewer = ({ user, facultyList, departments }: any) => {
                 } else if (statusText !== '-') {
                   const busyEntry = timetables.find(t => t.facultyId === faculty.id && t.dayOfWeek === activeDay && t.timeSlot === currentPeriod);
                   if (busyEntry) {
-                    statusText = busyEntry.subjectId;
+                    const yearPart = busyEntry.year.replace(' Year', '');
+                    const deptObj = departments?.find((d: any) => d.id === busyEntry.departmentId);
+                    const deptPart = deptObj ? deptObj.departmentCode : faculty.department;
+                    statusText = `${yearPart}-${deptPart.toUpperCase()}-${busyEntry.section.toUpperCase()}`;
                   }
                 }
               }

@@ -803,6 +803,25 @@ export const updateFacultySubjectMappingToDB = async (id: string, facultyId: str
 
 export const deleteFacultySubjectMappingToDB = async (id: string) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  const { data: mapping } = await supabase.from('faculty_subject_mappings').select('*').eq('id', id).single();
+  
+  if (mapping) {
+    const { data: students } = await supabase.from('students')
+      .select('roll_number')
+      .eq('department_id', mapping.department_id)
+      .eq('year', mapping.year)
+      .eq('section', mapping.section);
+      
+    if (students && students.length > 0) {
+      const rollNumbers = students.map((s: any) => s.roll_number);
+      await supabase.from('student_subjects')
+        .delete()
+        .eq('subject_id', mapping.subject_id)
+        .in('student_id', rollNumbers);
+    }
+  }
+
   const { error } = await supabase.from('faculty_subject_mappings').delete().eq('id', id);
   if (error) throw new Error('Failed to delete mapping: ' + error.message);
 };
