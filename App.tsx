@@ -3166,7 +3166,6 @@ const StudentDashboard = ({
           <table className="w-full text-left">
             <thead>
               <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500">
-                <th className="p-4 font-bold">Subject ID</th>
                 <th className="p-4 font-bold">Subject Name</th>
                 <th className="p-4 font-bold">Type</th>
                 <th className="p-4 font-bold">Status</th>
@@ -3174,11 +3173,10 @@ const StudentDashboard = ({
             </thead>
             <tbody>
               {mySubjects.length === 0 && (
-                <tr><td colSpan={4} className="p-8 text-center text-gray-400">No subjects found.</td></tr>
+                <tr><td colSpan={3} className="p-8 text-center text-gray-400">No subjects found.</td></tr>
               )}
               {mySubjects.map(ss => (
                 <tr key={ss.id} className="border-b hover:bg-gray-50 transition">
-                  <td className="p-4 text-gray-600">{ss.subjectId}</td>
                   <td className="p-4 font-bold text-gray-800">{ss.subjectName}</td>
                   <td className="p-4 text-gray-600">{ss.isArrear ? 'Arrear' : 'Current'}</td>
                   <td className="p-4">
