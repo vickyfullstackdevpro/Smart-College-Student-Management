@@ -176,9 +176,12 @@ export interface InternalMark {
 }
 
 export interface AttendanceRecord {
+  id?: string;
   date: string;
   status: 'Present' | 'Absent';
-  period?: string;
+  period: string;
+  facultyId?: string;
+  facultyName?: string;
 }
 
 export interface ClassAdvisorMapping {

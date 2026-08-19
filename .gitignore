@@ -1,4 +1,4 @@
-﻿# Logs
+# Logs
 logs
 *.log
 npm-debug.log*
@@ -24,5 +24,7 @@ dist-ssr
 *.sw?
 .env
 
-.env
-.env
+# Temp and testing files
+Temp files/
+test_queries.ts
+test_all_queries.ts

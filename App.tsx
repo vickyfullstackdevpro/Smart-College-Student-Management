@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useAppData } from './hooks/useAppData';
 
 // Defensive fix for "fetch" property setter error in some environments
 try {
@@ -22,7 +23,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
 import { supabase } from './supabase';
-import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB, fetchAllTimetables } from './services/supabaseApi';
+import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, updateSubjectToDB, deleteSubjectFromDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB, fetchAllTimetables, submitAttendanceToDB, fetchStudentAttendanceHistory } from './services/supabaseApi';
 
 // --- COMPONENTS ---
 
@@ -490,15 +491,47 @@ const FacultyDashboard = ({
   const [academicDetails, setAcademicDetails] = useState((user as Faculty).academicDetails || '');
 
   const [attendanceData, setAttendanceData] = useState<{[key: string]: 'Present' | 'Absent'}>({});
+  const [attendanceDate, setAttendanceDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [attendancePeriod, setAttendancePeriod] = useState<string>('Period 1');
 
   const [officeSearch, setOfficeSearch] = useState('');
   const [facultySearch, setFacultySearch] = useState('');
   const [historySearch, setHistorySearch] = useState('');
   const [editingFees, setEditingFees] = useState<{studentId: string, feeId: string, amount: number, description: string} | null>(null);
 
-  const submitAttendance = () => {
-    showSuccess("Attendance Submitted Successfully!");
-    setAttendanceData({});
+  const submitAttendance = async () => {
+    if (Object.keys(attendanceData).length === 0) {
+      showError("Please mark attendance for at least one student.");
+      return;
+    }
+    
+    try {
+      const records = Object.entries(attendanceData).map(([studentId, status]) => ({
+        student_id: studentId,
+        faculty_id: user.id,
+        faculty_name: user.name,
+        date: attendanceDate,
+        period: attendancePeriod,
+        status: status
+      }));
+      
+      await submitAttendanceToDB(records);
+      
+      // Update local student attendance percentage dynamically (mocking the trigger update on client for immediate feedback)
+      setStudents(prev => prev.map(s => {
+        if (attendanceData[s.id]) {
+           // We can't perfectly know the new average here without a DB fetch, but we can trigger a refetch or ignore.
+           // For now, we'll just show success. A full reload/refetch would be more accurate.
+           return s;
+        }
+        return s;
+      }));
+
+      showSuccess(`Attendance Submitted Successfully for ${attendancePeriod}!`);
+      setAttendanceData({});
+    } catch (err: any) {
+      showError(err.message || "Failed to submit attendance.");
+    }
   };
 
   const handleSetClassAdvisor = (year: string, section: Section, facultyId: string) => {
@@ -706,17 +739,36 @@ const FacultyDashboard = ({
     if (!newSubject.name || !newSubject.code) return;
     
     if (editingSubject) {
-      // NOTE: We don't have an updateSubjectToDB yet, so this only updates locally for now.
-      const subject: Subject = {
-        id: editingSubject.id,
-        name: newSubject.name,
-        code: newSubject.code,
-        department: (user as Faculty).department,
-        semester: newSubject.semester || '1'
-      };
-      setSubjects(prev => prev.map(s => s.id === editingSubject.id ? subject : s));
-      setEditingSubject(null);
-      showSuccess("Subject Updated Successfully");
+      try {
+        const subjectPayload: Subject = {
+          id: editingSubject.id,
+          name: newSubject.name,
+          code: newSubject.code,
+          department: (user as Faculty).department,
+          semester: newSubject.semester || '1'
+        };
+        const dbSub = await updateSubjectToDB(editingSubject.id, subjectPayload);
+        const mappedSub: Subject = {
+          id: dbSub.subject_id,
+          name: dbSub.subject_name,
+          code: dbSub.subject_code,
+          department: dbSub.departments?.department_code as Department,
+          semester: dbSub.semester?.toString() || '1'
+        };
+        setSubjects(prev => prev.map(s => s.id === editingSubject.id ? mappedSub : s));
+        
+        // Automatically fetch new student subjects (No Dues) so they show up immediately
+        const { data: ssub } = await supabase.from('student_subjects').select('*');
+        if (ssub) {
+          setStudentSubjects(ssub.map((s: any) => ({ ...s, id: s.id, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status, subjectName: s.subject_name })));
+        }
+
+        setEditingSubject(null);
+        showSuccess("Subject Updated Successfully");
+      } catch (err: any) {
+        showError(err.message || "Failed to update subject");
+        return;
+      }
     } else {
       const subjectPayload: Subject = {
         id: '', // Will be assigned by DB
@@ -732,7 +784,7 @@ const FacultyDashboard = ({
           id: dbSub.subject_id,
           name: dbSub.subject_name,
           code: dbSub.subject_code,
-          department: dbSub.departments?.department_code,
+          department: dbSub.departments?.department_code as Department,
           semester: dbSub.semester?.toString() || '1'
         };
         setSubjects(prev => [...prev, mappedSub]);
@@ -771,9 +823,9 @@ const FacultyDashboard = ({
           id: dbMap.id,
           facultyId: dbMap.faculty_id,
           subjectId: dbMap.subject_id,
-          department: dbMap.departments?.department_code,
+          department: dbMap.departments?.department_code as Department,
           collegeClass: dbMap.year,
-          section: dbMap.section
+          section: dbMap.section as Section
         };
         
         setFacultyMappings(prev => prev.map(m => m.id === editingMapping.id ? mappedMap : m));
@@ -803,9 +855,9 @@ const FacultyDashboard = ({
           id: dbMap.id,
           facultyId: dbMap.faculty_id,
           subjectId: dbMap.subject_id,
-          department: dbMap.departments?.department_code,
+          department: dbMap.departments?.department_code as Department,
           collegeClass: dbMap.year,
-          section: dbMap.section
+          section: dbMap.section as Section
         };
         setFacultyMappings(prev => [...prev, mappedMap]);
         showSuccess("Mapping Added & No Dues Generated Successfully");
@@ -851,9 +903,16 @@ const FacultyDashboard = ({
         return;
       }
     } else if (type === 'subject') {
-      setSubjects(prev => prev.filter(s => s.id !== id));
-      // Also remove mappings for this subject
-      setFacultyMappings(prev => prev.filter(m => m.subjectId !== id));
+      try {
+        await deleteSubjectFromDB(id);
+        setSubjects(prev => prev.filter(s => s.id !== id));
+        // Also remove mappings for this subject
+        setFacultyMappings(prev => prev.filter(m => m.subjectId !== id));
+        showSuccess("Subject Deleted Successfully");
+      } catch (err: any) {
+        showError(err.message || "Failed to delete subject");
+        return;
+      }
     } else if (type === 'mapping') {
       try {
         await deleteFacultySubjectMappingToDB(id);
@@ -921,6 +980,30 @@ const FacultyDashboard = ({
           <button onClick={submitAttendance} className="bg-green-600 text-white px-6 py-2 rounded font-bold hover:bg-green-700 transition flex items-center gap-2">
             <Check size={20} /> Submit Attendance
           </button>
+        </div>
+
+        <div className="flex gap-4 mb-6 p-4 bg-gray-50 rounded-lg border border-gray-100">
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1">Date</label>
+            <input 
+              type="date" 
+              className="bg-white border border-gray-200 rounded px-3 py-1.5 text-sm"
+              value={attendanceDate}
+              onChange={e => setAttendanceDate(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1">Period / Time Slot</label>
+            <select 
+              className="bg-white border border-gray-200 rounded px-3 py-1.5 text-sm"
+              value={attendancePeriod}
+              onChange={e => setAttendancePeriod(e.target.value)}
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8].map(p => (
+                <option key={p} value={`Period ${p}`}>Period {p}</option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -3121,7 +3204,7 @@ const StudentDashboard = ({
       
       try {
         const createdReq = await createHallTicketRequest(newReq);
-        setHallTicketRequests([...hallTicketRequests, createdReq]);
+        setHallTicketRequests([...hallTicketRequests, createdReq as HallTicketRequest]);
         showSuccess("Hall ticket requested successfully!");
       } catch (err: any) {
         showError(err.message || "Failed to request Hall Ticket");
@@ -3968,20 +4051,22 @@ export default function App() {
       return null;
     }
   });
-  const [principal, setPrincipal] = useState<Principal | null>(null);
-  const [students, setStudents] = useState<Student[]>([]);
-  const [facultyList, setFacultyList] = useState<any[]>([]);
-  const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
-  const [gatePassRequests, setGatePassRequests] = useState<GatePassRequest[]>([]);
-  const [departments, setDepartments] = useState<DepartmentData[]>([]);
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [studentSubjects, setStudentSubjects] = useState<StudentSubject[]>([]);
-  const [hallTicketRequests, setHallTicketRequests] = useState<HallTicketRequest[]>([]);
-  const [subjects, setSubjects] = useState<Subject[]>([]);
-  const [facultyMappings, setFacultyMappings] = useState<FacultyClassMapping[]>([]);
-  const [classAdvisors, setClassAdvisors] = useState<ClassAdvisorMapping[]>([]);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const {
+    students, setStudents,
+    facultyList, setFacultyList,
+    principal, setPrincipal,
+    pendingRequests, setPendingRequests,
+    gatePassRequests, setGatePassRequests,
+    departments, setDepartments,
+    submissions, setSubmissions,
+    messages, setMessages,
+    studentSubjects, setStudentSubjects,
+    hallTicketRequests, setHallTicketRequests,
+    subjects, setSubjects,
+    facultyMappings, setFacultyMappings,
+    classAdvisors, setClassAdvisors,
+    transactions, setTransactions
+  } = useAppData();
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -3995,48 +4080,6 @@ export default function App() {
     setErrorMessage(msg);
     setTimeout(() => setErrorMessage(null), 3000);
   };
-
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [
-          { data: st }, { data: fa }, { data: pr },
-          { data: sub }, { data: fmap }, { data: cadv }, { data: ssub },
-          { data: gpass }, { data: fees }, { data: depts }
-        ] = await Promise.all([
-          supabase.from('students').select(`*, departments(department_code)`),
-          supabase.from('faculties').select(`*, departments!faculties_department_id_fkey(department_code)`),
-          supabase.from('faculties').select(`*, departments!faculties_department_id_fkey(department_code)`).eq('role', 'PRINCIPAL'),
-          supabase.from('subjects').select(`*, departments(department_code)`),
-          supabase.from('faculty_subject_mappings').select(`*, departments(department_code)`),
-          supabase.from('class_advisors').select(`*, departments(department_code)`),
-          supabase.from('student_subjects').select('*'),
-          supabase.from('requests').select('*, students(full_name, year, section, departments(department_code))'),
-          supabase.from('fee_details').select('*'),
-          supabase.from('departments').select('*')
-        ]);
-        
-        if (st) setStudents(st.map((s: any) => ({ ...s, id: s.user_id, regNo: s.user_id, rollNo: s.roll_number, name: s.full_name, department: s.departments?.department_code, collegeClass: s.year, section: s.section, residentialStatus: s.accommodation_type === 'hosteler' ? ResidentialStatus.HOSTELER : ResidentialStatus.DAY_SCHOLAR, performanceScore: s.attendance_percentage, cgpa: s.cgpa, bloodGroup: s.blood_group, fatherName: s.parent_names, guardianContact: s.parent_phone_numbers, permanentAddress: s.address, currentAddress: s.address, roomNumber: s.room_number, busNumber: s.bus_number })));
-        if (fa) setFacultyList(fa.map((f: any) => ({ ...f, id: f.faculty_id, username: f.user_id, name: f.full_name, department: f.departments?.department_code, facultyRole: f.designation, role: f.role, academicDetails: f.qualification, email: f.email, phone: f.phone, experienceYears: f.experience_years, joiningDate: f.joining_date })));
-        if (pr && pr.length > 0) { const p = pr[0]; setPrincipal({ ...p, id: p.faculty_id, username: p.user_id, name: p.full_name, department: p.departments?.department_code, role: p.role } as any); }
-        if (sub) setSubjects(sub.map((s: any) => ({ ...s, id: s.subject_id, name: s.subject_name, code: s.subject_code, department: s.departments?.department_code, semester: s.semester?.toString() })));
-        if (fmap) setFacultyMappings(fmap.map((m: any) => ({ ...m, id: m.id, facultyId: m.faculty_id, subjectId: m.subject_id, collegeClass: m.year, department: m.departments?.department_code, section: m.section })));
-        if (cadv) setClassAdvisors(cadv.map((c: any) => ({ id: c.id, facultyId: c.faculty_id, department: c.departments?.department_code, collegeClass: c.year, section: c.section })));
-        if (ssub) setStudentSubjects(ssub.map((s: any) => ({ ...s, id: s.id, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status, subjectName: s.subject_name })));
-        if (gpass) setGatePassRequests(gpass.map((g: any) => ({ ...g, id: g.request_id, studentId: g.student_roll_number, studentName: g.students?.full_name || 'Unknown', type: g.request_type, hodApproval: g.hod_approval, wardenApproval: g.warden_approval, status: g.status, reason: g.reason, date: g.date, department: g.students?.departments?.department_code, collegeClass: g.students?.year, section: g.students?.section })));
-        if (depts) setDepartments(depts.map((d: any) => ({ id: d.id, departmentName: d.department_name, departmentCode: d.department_code, saturdayMapping: d.saturday_mapping })));
-        
-        try {
-          const pending = await fetchPendingRegistrations();
-          setPendingRequests(pending);
-          const hallTickets = await fetchHallTicketRequests();
-          setHallTicketRequests(hallTickets);
-        } catch(err) { console.error("Secondary fetch error", err); }
-
-      } catch (e) { console.error('Data load error:', e); }
-    }
-    loadData();
-  }, []);
 
   useEffect(() => {
     if (user) {

@@ -133,7 +133,8 @@ export const fetchGatePassRequests = async (): Promise<GatePassRequest[]> => {
   
   const { data, error } = await supabase
     .from('requests')
-    .select('*, students(name, department, college_class, section)');
+    .select('*, students(name, department, college_class, section)')
+    .order('created_at', { ascending: false });
     
   if (error) {
     console.error("Error fetching requests:", error);
@@ -281,7 +282,8 @@ export const fetchPendingRequests = async (): Promise<PendingRequest[]> => {
   
   const { data, error } = await supabase
     .from('pending_registrations')
-    .select('*');
+    .select('*')
+    .order('created_at', { ascending: false });
     
   if (error) {
     console.error("Error fetching pending requests:", error);
@@ -291,7 +293,7 @@ export const fetchPendingRequests = async (): Promise<PendingRequest[]> => {
   return data.map((req: any) => ({
     id: req.id,
     name: req.name,
-    role: req.role,
+    role: req.role as UserRole,
     username: req.username,
     regNo: req.reg_no,
     password: req.password,
@@ -304,7 +306,7 @@ export const fetchPendingRequests = async (): Promise<PendingRequest[]> => {
     gender: req.gender,
     residentialStatus: req.residential_status,
     facultyRole: req.faculty_role
-  }));
+  })) as PendingRequest[];
 };
 
 export const createPendingRequest = async (req: PendingRequest) => {
@@ -341,48 +343,33 @@ export const createPendingRequest = async (req: PendingRequest) => {
 export const approvePendingRequest = async (req: PendingRequest) => {
   if (!isSupabaseConfigured()) return;
 
-  // 1. Create User record
-  const { data: userData, error: userError } = await supabase
-    .from('users')
-    .insert([{
-      name: req.name,
-      role: req.role,
-      email: req.email,
-      phone: req.phone
-    }])
-    .select()
-    .single();
+  const newId = crypto.randomUUID();
 
-  if (userError) throw userError;
-
-  // 2. Create Student or Faculty record
+  // 1. Create Student or Faculty record
   if (req.role === UserRole.STUDENT) {
     const { error: studentError } = await supabase
       .from('students')
       .insert([{
-        id: userData.id,
-        reg_no: req.regNo,
-        dob: req.dob,
-        department: req.department,
-        section: req.section,
-        college_class: req.collegeClass,
-        roll_no: `ROLL${Date.now().toString().slice(-4)}`,
-        college: 'Mahendra Engineering College',
-        gender: req.gender,
-        residential_status: req.residentialStatus,
-        performance_score: 70,
-        attendance: 100
+        user_id: newId,
+        roll_number: req.regNo || `ROLL${Date.now().toString().slice(-4)}`,
+        department_id: null,
+        section: req.section || 'A',
+        year: req.collegeClass || '1',
+        email: req.email || `${req.regNo}@example.com`,
+        full_name: req.name
       }]);
     if (studentError) throw studentError;
   } else {
     const { error: facultyError } = await supabase
       .from('faculties')
       .insert([{
-        id: userData.id,
-        username: req.username,
-        password: req.password,
-        faculty_role: req.facultyRole,
-        department: req.department
+        faculty_id: newId,
+        user_id: req.username || newId,
+        department_id: null,
+        full_name: req.name,
+        email: req.email || `${req.username}@example.com`,
+        designation: req.facultyRole || 'Assistant Professor',
+        joining_date: new Date().toISOString()
       }]);
     if (facultyError) throw facultyError;
   }
@@ -411,7 +398,8 @@ export const fetchHallTicketRequests = async (): Promise<HallTicketRequest[]> =>
   if (!isSupabaseConfigured()) return [];
     const { data, error } = await supabase
       .from('hall_ticket_requests')
-      .select('*');
+      .select('*')
+      .order('created_at', { ascending: false });
     
   if (error) {
     console.error("Error fetching hall ticket requests:", error);
@@ -612,13 +600,17 @@ export const submitRegistrationRequest = async (req: PendingRequest) => {
 
 export const fetchPendingRegistrations = async () => {
   if (!isSupabaseConfigured()) return [];
-  const { data, error } = await supabase.from('pending_registrations').select('*, departments(department_code)').eq('status', 'Pending');
+  const { data, error } = await supabase
+    .from('pending_registrations')
+    .select('*, departments(department_code)')
+    .eq('status', 'Pending')
+    .order('created_at', { ascending: false });
   if (error) throw new Error('Failed to fetch registrations: ' + error.message);
   
   return data.map(d => ({
     id: d.id,
     name: d.name,
-    role: d.role,
+    role: d.role as UserRole,
     username: d.role === 'FACULTY' ? d.username : undefined,
     regNo: d.role === 'STUDENT' ? d.username : undefined,
     password: d.password,
@@ -631,7 +623,7 @@ export const fetchPendingRegistrations = async () => {
     gender: d.gender,
     residentialStatus: d.residential_status,
     facultyRole: d.faculty_role
-  }));
+  })) as PendingRequest[];
 };
 
 export const approveRegistration = async (id: string, req: PendingRequest) => {
@@ -714,6 +706,38 @@ export const addSubjectToDB = async (subject: Subject) => {
   
   if (error) throw new Error('Failed to add subject: ' + error.message);
   return data;
+};
+
+export const updateSubjectToDB = async (id: string, subject: Subject) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  let deptId = null;
+  if (subject.department) {
+    const { data: deptData } = await supabase.from('departments').select('id').eq('department_code', subject.department).single();
+    if (deptData) deptId = deptData.id;
+  }
+
+  const { data, error } = await supabase.from('subjects').update({
+    subject_code: subject.code,
+    subject_name: subject.name,
+    department_id: deptId,
+    semester: parseInt(subject.semester) || 1,
+  }).eq('subject_id', id).select('*, departments(department_code)').single();
+  
+  if (error) throw new Error('Failed to update subject: ' + error.message);
+
+  // Update subject_name in student_subjects so that No Dues section reflects the new name
+  await supabase.from('student_subjects').update({
+    subject_name: subject.name
+  }).eq('subject_id', id);
+
+  return data;
+};
+
+export const deleteSubjectFromDB = async (id: string) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  const { error } = await supabase.from('subjects').delete().eq('subject_id', id);
+  if (error) throw new Error('Failed to delete subject: ' + error.message);
 };
 
 export const addFacultySubjectMappingToDB = async (facultyId: string, subjectId: string, department: string, collegeClass: string, section: string) => {
@@ -910,4 +934,40 @@ export const deleteFacultyFromDB = async (userId: string) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
   const { error } = await supabase.from('faculties').delete().eq('faculty_id', userId);
   if (error) throw new Error('Failed to delete faculty: ' + error.message);
+};
+
+export const submitAttendanceToDB = async (records: any[]) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  // records should be an array of objects matching the student_attendance table
+  const { error } = await supabase.from('student_attendance').upsert(records, {
+    onConflict: 'student_id, date, period',
+    ignoreDuplicates: false
+  });
+  
+  if (error) throw new Error('Failed to submit attendance: ' + error.message);
+};
+
+export const fetchStudentAttendanceHistory = async (studentId: string): Promise<any[]> => {
+  if (!isSupabaseConfigured()) return [];
+  
+  const { data, error } = await supabase
+    .from('student_attendance')
+    .select('*')
+    .eq('student_id', studentId)
+    .order('date', { ascending: false });
+    
+  if (error) {
+    console.error("Error fetching attendance history:", error);
+    return [];
+  }
+  
+  return data.map((record: any) => ({
+    id: record.id,
+    date: record.date,
+    status: record.status,
+    period: record.period,
+    facultyId: record.faculty_id,
+    facultyName: record.faculty_name
+  }));
 };
