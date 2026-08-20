@@ -1575,12 +1575,30 @@ const FacultyDashboard = ({
               </tr>
             </thead>
             <tbody>
-              {activeList.map(r => (
-                <tr key={r.id} className="border-b hover:bg-gray-50">
-                  <td className="p-4">
-                    <p className="font-bold text-gray-800">{r.studentName}</p>
-                    <p className="text-xs text-gray-500">{r.department} • {r.collegeClass || 'Faculty'}</p>
-                  </td>
+                {activeList.map(r => {
+                  const isStudentReq = !!r.studentId;
+                  const reqStudent = isStudentReq ? students.find(s => s.rollNo === r.studentId || s.id === r.studentId) : null;
+                  const reqFaculty = !isStudentReq ? facultyList.find(f => f.id === r.facultyId) : null;
+
+                  return (
+                  <tr key={r.id} className="border-b hover:bg-gray-50">
+                    <td className="p-4">
+                      <p 
+                        className="font-bold text-gray-800 cursor-pointer hover:text-indigo-600 hover:underline"
+                        onClick={() => {
+                          if (isStudentReq && reqStudent) {
+                            setSelectedStudent(reqStudent);
+                            setView('students');
+                          } else if (reqFaculty) {
+                            setSelectedFaculty(reqFaculty);
+                            setView('faculty_list');
+                          }
+                        }}
+                      >
+                        {r.studentName}
+                      </p>
+                      <p className="text-xs text-gray-500">{r.department} - {r.collegeClass || 'Faculty'}</p>
+                    </td>
                   <td className="p-4 font-bold text-gray-800">{r.type}</td>
                   <td className="p-4 text-xs font-bold text-indigo-600">{r.targetRole || 'HOD'}</td>
                   <td className="p-4 text-gray-600 max-w-xs truncate">{r.reason}</td>
@@ -1624,8 +1642,8 @@ const FacultyDashboard = ({
                     </td>
                   )}
                 </tr>
-              ))}
-            </tbody>
+                )})}
+              </tbody>
           </table>
           {activeList.length === 0 && (
             <div className="p-8 text-center text-gray-400">
