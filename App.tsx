@@ -2396,11 +2396,17 @@ const FacultyDashboard = ({
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white p-6 rounded-xl shadow border-l-4 border-blue-500">
+            <div 
+              className="bg-white p-6 rounded-xl shadow border-l-4 border-blue-500 cursor-pointer hover:shadow-lg transition"
+              onClick={() => setView('students')}
+            >
               <h4 className="text-gray-500 text-sm font-bold uppercase">Total Students</h4>
               <p className="text-3xl font-bold text-gray-800">{user.role === UserRole.PRINCIPAL ? students.length : students.filter(s => s.department === facultyUser.department).length}</p>
             </div>
-            <div className="bg-white p-6 rounded-xl shadow border-l-4 border-green-500">
+            <div 
+              className="bg-white p-6 rounded-xl shadow border-l-4 border-green-500 cursor-pointer hover:shadow-lg transition"
+              onClick={() => setView('manage')}
+            >
               <h4 className="text-gray-500 text-sm font-bold uppercase">Pending Requests</h4>
               <p className="text-3xl font-bold text-gray-800">{user.role === UserRole.PRINCIPAL ? pendingRequests.length : pendingRequests.filter(r => r.department === facultyUser.department).length}</p>
             </div>
