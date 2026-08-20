@@ -4185,6 +4185,7 @@ export const TimetableEditor = ({ user, showSuccess, showError, departments, sub
 export const StatusViewer = ({ user, facultyList, departments }: any) => {
   const [timetables, setTimetables] = useState<TimetableDBEntry[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedFacultyForModal, setSelectedFacultyForModal] = useState<any | null>(null);
   
   const now = new Date();
   const dayIndex = now.getDay();
@@ -4275,7 +4276,11 @@ export const StatusViewer = ({ user, facultyList, departments }: any) => {
               const isBusy = statusText !== 'FREE' && statusText !== 'Break' && statusText !== 'Lunch Break' && statusText !== 'Holiday' && statusText !== '-';
               
               return (
-                <div key={faculty.id} className="p-4 border rounded-lg flex items-center justify-between shadow-sm">
+                <div 
+                  key={faculty.id} 
+                  className="p-4 border rounded-lg flex items-center justify-between shadow-sm cursor-pointer hover:border-indigo-400 transition hover:shadow-md"
+                  onClick={() => setSelectedFacultyForModal(faculty)}
+                >
                   <div>
                     <h3 className="font-bold text-gray-800">{faculty.name}</h3>
                     <p className="text-sm text-gray-500">{faculty.facultyRole}</p>
@@ -4292,6 +4297,55 @@ export const StatusViewer = ({ user, facultyList, departments }: any) => {
           </div>
         </div>
       ))}
+      
+      {selectedFacultyForModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 animate-fade-in relative">
+            <button onClick={() => setSelectedFacultyForModal(null)} className="absolute top-4 right-4 p-2 text-gray-500 hover:text-red-600 transition bg-gray-100 rounded-full">
+              <X size={20}/>
+            </button>
+            <h2 className="text-2xl font-bold mb-2">{selectedFacultyForModal.name}'s Timetable</h2>
+            <p className="text-gray-600 mb-6">{selectedFacultyForModal.facultyRole} - {selectedFacultyForModal.department}</p>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse border text-sm text-left">
+                <thead>
+                  <tr className="bg-indigo-50">
+                    <th className="p-3 border font-bold text-gray-700 w-24">Day</th>
+                    {PERIODS.map(p => (
+                      <th key={p.id} className="p-3 border font-bold text-gray-700 text-center min-w-[100px]">
+                        {p.name}<br/><span className="text-xs font-normal">{p.time}</span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {DAYS.map(day => (
+                    <tr key={day}>
+                      <td className="p-3 border font-medium bg-gray-50">{day}</td>
+                      {PERIODS.map(p => {
+                        const cellData = timetables.find(e => e.facultyId === selectedFacultyForModal.id && e.dayOfWeek === day && e.timeSlot === p.id);
+                        return (
+                          <td key={p.id} className="p-2 border text-center relative group">
+                            {cellData ? (
+                              <div className="flex flex-col text-xs">
+                                <span className="font-bold text-indigo-700">{cellData.subjectId || 'Busy'}</span>
+                                <span className="text-gray-600">{cellData.year} - {cellData.section}</span>
+                                <span className="text-gray-400">Rm: {cellData.roomNumber}</span>
+                              </div>
+                            ) : (
+                              <span className="text-gray-300 text-xs italic">Empty</span>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
