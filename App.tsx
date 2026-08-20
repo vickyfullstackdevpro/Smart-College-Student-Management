@@ -2405,7 +2405,7 @@ const FacultyDashboard = ({
             </div>
             <div 
               className="bg-white p-6 rounded-xl shadow border-l-4 border-green-500 cursor-pointer hover:shadow-lg transition"
-              onClick={() => setView('manage')}
+              onClick={() => setView('requests')}
             >
               <h4 className="text-gray-500 text-sm font-bold uppercase">Pending Requests</h4>
               <p className="text-3xl font-bold text-gray-800">{user.role === UserRole.PRINCIPAL ? pendingRequests.length : pendingRequests.filter(r => r.department === facultyUser.department).length}</p>
@@ -2442,9 +2442,11 @@ const FacultyDashboard = ({
                        <p className="text-gray-500 text-lg">{selectedStudent.department} • Section {selectedStudent.section} • {selectedStudent.collegeClass}</p>
                      </div>
                      <div className="flex gap-3">
-                       <button onClick={() => initiateDelete(selectedStudent.id, 'student')} className="bg-red-100 text-red-600 px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-red-200">
-                         <Trash2 size={18} /> Remove
-                       </button>
+                       {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD)) && (
+                         <button onClick={() => initiateDelete(selectedStudent.id, 'student')} className="bg-red-100 text-red-600 px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-red-200">
+                           <Trash2 size={18} /> Remove
+                         </button>
+                       )}
                      </div>
                   </div>
                   
@@ -2590,12 +2592,14 @@ const FacultyDashboard = ({
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {sectionStudents.map(s => (
                      <div key={s.id} onClick={() => setSelectedStudent(s)} className="bg-white p-6 rounded-xl shadow-md hover:shadow-xl transition cursor-pointer border border-transparent hover:border-indigo-500 group relative">
-                        <button 
-                            onClick={(e) => { e.stopPropagation(); initiateDelete(s.id, 'student'); }} 
-                            className="absolute top-2 right-2 p-2 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition z-10 bg-white rounded-full shadow-sm"
-                        >
-                            <Trash2 size={16} />
-                        </button>
+                        {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD)) && (
+                          <button 
+                              onClick={(e) => { e.stopPropagation(); initiateDelete(s.id, 'student'); }} 
+                              className="absolute top-2 right-2 p-2 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition z-10 bg-white rounded-full shadow-sm"
+                          >
+                              <Trash2 size={16} />
+                          </button>
+                        )}
                         <div className="flex items-center gap-4">
                            <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold group-hover:bg-indigo-600 group-hover:text-white transition">
                               {s.name.charAt(0)}
@@ -2948,7 +2952,7 @@ const FacultyDashboard = ({
                </button>
              </>
            )}
-           {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole !== FacultyRole.WARDEN && (user as Faculty).facultyRole !== FacultyRole.OFFICE)) && (
+           {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD)) && (
              <button 
                onClick={() => setView('manage')} 
                className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'manage' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
