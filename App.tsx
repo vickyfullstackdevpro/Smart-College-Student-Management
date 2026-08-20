@@ -14,7 +14,7 @@ try {
 } catch (e) {
   // Ignore
 }
-import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData, TimetableDBEntry } from './types';
+import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData, TimetableDBEntry, AttendanceRecord } from './types';
 import { LogIn, UserPlus, Users, FileText, Activity, Upload, LogOut, CheckCircle, AlertCircle, Plus, MessageSquare, Trash2, Phone, Mail, ArrowLeft, X, Check, XCircle, Folder, Link as LinkIcon, Edit3, User as UserIcon, Settings, BookOpen, MapPin, Eye, EyeOff, Bot, Send, UserCheck, ShieldCheck, FileCheck, Ticket, ChevronLeft, Calendar, Clock, Save, Search } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { queryDatabase, analyzeStudentData, analyzeFacultyData } from './services/gemini';
@@ -23,7 +23,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
 import { supabase } from './supabase';
-import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, updateSubjectToDB, deleteSubjectFromDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB, fetchAllTimetables, submitAttendanceToDB, fetchStudentAttendanceHistory } from './services/supabaseApi';
+import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, updateSubjectToDB, deleteSubjectFromDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB, fetchAllTimetables, submitAttendanceToDB, fetchStudentAttendanceHistory, submitFacultySubmission } from './services/supabaseApi';
 
 // --- COMPONENTS ---
 
@@ -458,6 +458,7 @@ const FacultyDashboard = ({
   }) => {
   
   const [view, setView] = useState<'profile' | 'home' | 'manage' | 'attendance' | 'faculty_list' | 'students' | 'subjects' | 'mappings' | 'class_advisors' | 'requests' | 'ai_chat' | 'no_dues' | 'hall_tickets' | 'warden_hostel' | 'office_mgmt' | 'timetable' | 'status'>('home');
+    const [requestTab, setRequestTab] = useState<'MY_REQUESTS' | 'STUDENT_REQUESTS' | 'FACULTIES_REQUESTS'>('STUDENT_REQUESTS');
 
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
@@ -468,6 +469,18 @@ const FacultyDashboard = ({
   const [aiAnalysis, setAiAnalysis] = useState<any>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [showCallOverlay, setShowCallOverlay] = useState(false);
+
+  // Faculty Actions (Requests / Submissions)
+  const [showFabMenu, setShowFabMenu] = useState(false);
+  const [showFacultyActionModal, setShowFacultyActionModal] = useState(false);
+  const [facultyActionType, setFacultyActionType] = useState<'request' | 'submission'>('request');
+  const [facultyRequestTarget, setFacultyRequestTarget] = useState<'HOD' | 'PRINCIPAL'>('HOD');
+  const [requestReason, setRequestReason] = useState('');
+  const [requestDate, setRequestDate] = useState('');
+  const [requestType, setRequestType] = useState<RequestType | string>(RequestType.GATE_PASS);
+  const [submissionTitle, setSubmissionTitle] = useState('');
+  const [submissionDesc, setSubmissionDesc] = useState('');
+  const [submissionLink, setSubmissionLink] = useState('');
 
   useEffect(() => {
     setAiAnalysis(null);
@@ -481,7 +494,7 @@ const FacultyDashboard = ({
 
   // Forms
   const [newStudent, setNewStudent] = useState<Partial<Student>>({ role: UserRole.STUDENT, department: Department.CSE, section: Section.A, collegeClass: 'I Year' });
-  const [newFaculty, setNewFaculty] = useState<{name: string, username: string, password: string, department: Department, facultyRole: FacultyRole}>({ name: '', username: '', password: '', department: Department.CSE, facultyRole: FacultyRole.ASSISTANT_PROFESSOR });
+  const [newFaculty, setNewFaculty] = useState<{name: string, email: string, username: string, password: string, department: Department, facultyRole: FacultyRole}>({ name: '', email: '', username: '', password: '', department: Department.CSE, facultyRole: FacultyRole.ASSISTANT_PROFESSOR });
   const [newSubject, setNewSubject] = useState<Partial<Subject>>({ name: '', code: '', semester: '1' });
   const [newMapping, setNewMapping] = useState<Partial<FacultyClassMapping>>({ facultyId: '', subjectId: '', collegeClass: 'I Year', section: Section.A });
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
@@ -490,9 +503,21 @@ const FacultyDashboard = ({
   const [bio, setBio] = useState((user as Faculty).bio || '');
   const [academicDetails, setAcademicDetails] = useState((user as Faculty).academicDetails || '');
 
+  const getCurrentAutoPeriod = () => {
+    const now = new Date();
+    const timeInMinutes = now.getHours() * 60 + now.getMinutes();
+    if (timeInMinutes < 615) return 'Period 1';
+    if (timeInMinutes < 680) return 'Period 2';
+    if (timeInMinutes < 735) return 'Period 3';
+    if (timeInMinutes < 840) return 'Period 4';
+    if (timeInMinutes < 890) return 'Period 5';
+    if (timeInMinutes < 940) return 'Period 6';
+    return 'Period 7';
+  };
+
   const [attendanceData, setAttendanceData] = useState<{[key: string]: 'Present' | 'Absent'}>({});
   const [attendanceDate, setAttendanceDate] = useState<string>(new Date().toISOString().split('T')[0]);
-  const [attendancePeriod, setAttendancePeriod] = useState<string>('Period 1');
+  const [attendancePeriod, setAttendancePeriod] = useState<string>(getCurrentAutoPeriod());
 
   const [officeSearch, setOfficeSearch] = useState('');
   const [facultySearch, setFacultySearch] = useState('');
@@ -506,23 +531,26 @@ const FacultyDashboard = ({
     }
     
     try {
-      const records = Object.entries(attendanceData).map(([studentId, status]) => ({
-        student_id: studentId,
-        faculty_id: user.id,
-        faculty_name: user.name,
-        date: attendanceDate,
-        period: attendancePeriod,
-        status: status
-      }));
+      const records = Object.entries(attendanceData).map(([studentId, status]) => {
+        const studentObj = students.find(s => s.id === studentId);
+        return {
+          student_id: studentObj?.rollNo || studentId,
+          faculty_id: user.id,
+          faculty_name: user.name,
+          date: attendanceDate,
+          period: attendancePeriod,
+          status: status
+        };
+      });
       
       await submitAttendanceToDB(records);
       
       // Update local student attendance percentage dynamically (mocking the trigger update on client for immediate feedback)
       setStudents(prev => prev.map(s => {
-        if (attendanceData[s.id]) {
-           // We can't perfectly know the new average here without a DB fetch, but we can trigger a refetch or ignore.
-           // For now, we'll just show success. A full reload/refetch would be more accurate.
-           return s;
+        if (attendanceData[s.id] === 'Absent') {
+           const currentAttendance = s.attendance ?? 100;
+           const newAttendance = Math.max(0, currentAttendance - (2.0 / 7.0));
+           return { ...s, attendance: parseFloat(newAttendance.toFixed(2)) };
         }
         return s;
       }));
@@ -534,19 +562,7 @@ const FacultyDashboard = ({
     }
   };
 
-  const handleSetClassAdvisor = (year: string, section: Section, facultyId: string) => {
-    const newMapping: ClassAdvisorMapping = {
-      department: (user as Faculty).department,
-      collegeClass: year,
-      section,
-      facultyId
-    };
-    setClassAdvisors(prev => {
-      const filtered = prev.filter(m => !(m.collegeClass === year && m.section === section && m.department === newMapping.department));
-      return [...filtered, newMapping];
-    });
-    showSuccess("Class Advisor Assigned!");
-  };
+
 
   const handleSaveProfile = () => {
     if (user.role === UserRole.FACULTY) {
@@ -554,6 +570,58 @@ const FacultyDashboard = ({
       setUser(updatedUser);
       setFacultyList((prev: any[]) => prev.map(f => f.id === user.id ? updatedUser : f));
       showSuccess("Profile Saved Successfully");
+    }
+  };
+
+  const handleSendFacultyRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!requestReason || !requestDate) return showError("Please fill all fields");
+    try {
+      const finalTarget = (user && user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD) ? 'PRINCIPAL' : facultyRequestTarget;
+      const newReq: GatePassRequest = {
+        id: '', // Will be generated by DB or API
+        facultyId: user?.id || '',
+        studentName: user?.name || '', // Reusing this for UI display
+        department: user?.role === UserRole.FACULTY ? (user as Faculty).department : 'Unknown' as any,
+        targetRole: finalTarget,
+        type: requestType,
+        reason: requestReason,
+        date: requestDate,
+        status: RequestStatus.PENDING,
+        hodApproval: RequestStatus.PENDING,
+        createdAt: new Date().toISOString()
+      };
+      const createdReq = await createGatePassRequest(newReq);
+      setGatePassRequests(prev => [createdReq, ...prev]);
+      showSuccess("Request sent successfully!");
+      setShowFacultyActionModal(false);
+      setRequestReason('');
+      setRequestDate('');
+    } catch (err: any) {
+      showError(err.message || "Failed to send request");
+    }
+  };
+
+  const handleSendFacultySubmission = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!submissionTitle) return showError("Please provide a title");
+    try {
+      const newSub = {
+        title: submissionTitle,
+        type: 'Document',
+        description: submissionDesc,
+        link: submissionLink,
+        date: new Date().toISOString(),
+        status: 'Submitted'
+      };
+      await submitFacultySubmission(user.id, newSub);
+      showSuccess("Submission successful!");
+      setShowFacultyActionModal(false);
+      setSubmissionTitle('');
+      setSubmissionDesc('');
+      setSubmissionLink('');
+    } catch (err: any) {
+      showError(err.message || "Failed to submit");
     }
   };
 
@@ -664,7 +732,7 @@ const FacultyDashboard = ({
     };
     setFacultyMappings(prev => [...prev, defaultMapping]);
 
-    setNewFaculty({ name: '', username: '', password: '', department: Department.CSE, facultyRole: FacultyRole.ASSISTANT_PROFESSOR });
+    setNewFaculty({ name: '', email: '', username: '', password: '', department: Department.CSE, facultyRole: FacultyRole.ASSISTANT_PROFESSOR });
     showSuccess("Faculty Added Successfully");
   };
 
@@ -987,19 +1055,21 @@ const FacultyDashboard = ({
             <label className="block text-xs font-bold text-gray-500 mb-1">Date</label>
             <input 
               type="date" 
-              className="bg-white border border-gray-200 rounded px-3 py-1.5 text-sm"
+              className="bg-gray-100 border border-gray-200 rounded px-3 py-1.5 text-sm cursor-not-allowed text-gray-500"
               value={attendanceDate}
-              onChange={e => setAttendanceDate(e.target.value)}
+              disabled
+              title="Date is locked to today"
             />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-500 mb-1">Period / Time Slot</label>
             <select 
-              className="bg-white border border-gray-200 rounded px-3 py-1.5 text-sm"
+              className="bg-gray-100 border border-gray-200 rounded px-3 py-1.5 text-sm cursor-not-allowed text-gray-500"
               value={attendancePeriod}
-              onChange={e => setAttendancePeriod(e.target.value)}
+              disabled
+              title="Period is automatically selected based on current time"
             >
-              {[1, 2, 3, 4, 5, 6, 7, 8].map(p => (
+              {[1, 2, 3, 4, 5, 6, 7].map(p => (
                 <option key={p} value={`Period ${p}`}>Period {p}</option>
               ))}
             </select>
@@ -1045,44 +1115,6 @@ const FacultyDashboard = ({
     );
   };
 
-  const renderHODManage = () => {
-    const isHOD = user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD;
-    if (!isHOD) return null;
-
-    const dept = (user as Faculty).department;
-    const deptFaculty = facultyList.filter(f => f.department === dept);
-
-    return (
-      <div className="mt-8 border-t pt-6">
-        <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-indigo-900"><Settings size={20}/> Assign Class Advisors</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {['I Year', 'II Year', 'III Year', 'IV Year'].map(year => (
-            <div key={year} className="bg-gray-50 p-4 rounded-lg border">
-              <h4 className="font-bold text-gray-700 mb-3">{year}</h4>
-              <div className="space-y-3">
-                {Object.values(Section).map(sec => {
-                  const currentAdvisor = classAdvisors.find(m => m.collegeClass === year && m.section === sec && m.department === dept);
-                  return (
-                    <div key={sec} className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium w-12">Sec {sec}</span>
-                      <select 
-                        className="flex-1 bg-white text-gray-900 border border-gray-300 p-1 rounded text-sm"
-                        value={currentAdvisor?.facultyId || ''}
-                        onChange={(e) => handleSetClassAdvisor(year, sec, e.target.value)}
-                      >
-                        <option value="">Select Advisor</option>
-                        {deptFaculty.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-                      </select>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  };
 
   const renderSubjectManagement = () => {
     const isHOD = user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD;
@@ -1399,32 +1431,85 @@ const FacultyDashboard = ({
   };
 
   const renderRequests = () => {
-    const filteredRequests = gatePassRequests.filter(r => {
-      if (user.role === UserRole.PRINCIPAL) return true;
-      if (user.role === UserRole.FACULTY) {
-        if (user.facultyRole === FacultyRole.HOD) return r.department === user.department;
-        if (user.facultyRole === FacultyRole.WARDEN) return (r.type === RequestType.OUTPASS || r.type === RequestType.LEAVE) && r.hodApproval === RequestStatus.APPROVED;
-        return false;
+    const isHOD = user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD;
+    const isPrincipal = user.role === UserRole.PRINCIPAL;
+    const isClassAdvisor = classAdvisors.some(a => a.facultyId === user.id);
+    
+    // Determine accessible tabs
+    const showMyRequests = isHOD || isClassAdvisor || (user.role === UserRole.FACULTY && !isHOD);
+    const showStudentRequests = isHOD || isPrincipal || isClassAdvisor;
+    const showFacultiesRequests = isHOD || isPrincipal;
+    
+    // Safety check for tab
+    if (requestTab === 'MY_REQUESTS' && !showMyRequests) setRequestTab('STUDENT_REQUESTS');
+    if (requestTab === 'FACULTIES_REQUESTS' && !showFacultiesRequests) setRequestTab('STUDENT_REQUESTS');
+
+    const myRequests = gatePassRequests.filter(r => r.facultyId === user.id);
+    
+    const studentRequests = gatePassRequests.filter(r => {
+      if (!r.studentId) return false;
+      
+      if (isPrincipal) {
+        return r.targetRole === 'PRINCIPAL' && r.hodApproval === RequestStatus.APPROVED;
+      }
+      
+      if (isHOD && (user as Faculty).department === r.department) {
+        if (r.targetRole === 'HOD' || r.targetRole === 'PRINCIPAL') return true;
+      }
+      
+      if (isClassAdvisor) {
+         const isMyStudent = classAdvisors.some(a => a.facultyId === user.id && a.department === r.department && a.collegeClass === r.collegeClass && a.section === r.section);
+         if (r.targetRole === 'CLASS_ADVISOR' && isMyStudent) return true;
+      }
+      
+      return false;
+    });
+    
+    const facultiesRequests = gatePassRequests.filter(r => {
+      if (!r.facultyId) return false;
+      
+      if (isPrincipal) {
+        return r.targetRole === 'PRINCIPAL';
+      }
+      
+      if (isHOD) {
+        const faculty = facultyList.find(f => f.id === r.facultyId);
+        const reqDept = faculty ? faculty.department : r.department;
+        return reqDept === (user as Faculty).department && r.targetRole === 'HOD';
       }
       return false;
     });
+
+    const activeList = requestTab === 'MY_REQUESTS' ? myRequests : 
+                       requestTab === 'STUDENT_REQUESTS' ? studentRequests : 
+                       facultiesRequests;
 
     const handleApprove = async (req: GatePassRequest) => {
       let hodApp = req.hodApproval;
       let wardenApp = req.wardenApproval;
       
-      if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD) hodApp = RequestStatus.APPROVED;
+      if (isHOD && req.targetRole === 'PRINCIPAL') {
+         // HOD approves forward to principal
+         hodApp = RequestStatus.APPROVED;
+      } else if (isHOD || isClassAdvisor) {
+         hodApp = RequestStatus.APPROVED; // General approval
+      }
+      
       if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.WARDEN) wardenApp = RequestStatus.APPROVED;
-      if (user.role === UserRole.PRINCIPAL) {
+      if (isPrincipal) {
         hodApp = RequestStatus.APPROVED;
         wardenApp = RequestStatus.APPROVED;
       }
       
       let overall = RequestStatus.PENDING;
-      if (req.type === RequestType.OUTPASS || req.type === RequestType.LEAVE) {
-        if (hodApp === RequestStatus.APPROVED && wardenApp === RequestStatus.APPROVED) overall = RequestStatus.APPROVED;
+      if (req.targetRole === 'PRINCIPAL' && !isPrincipal && hodApp === RequestStatus.APPROVED) {
+         overall = RequestStatus.PENDING; // Needs principal
       } else {
-        if (hodApp === RequestStatus.APPROVED) overall = RequestStatus.APPROVED;
+         if (req.type === RequestType.OUTPASS || req.type === RequestType.LEAVE) {
+           if (hodApp === RequestStatus.APPROVED && wardenApp === RequestStatus.APPROVED) overall = RequestStatus.APPROVED;
+         } else {
+           if (hodApp === RequestStatus.APPROVED) overall = RequestStatus.APPROVED;
+         }
       }
       
       const updates = { hodApproval: hodApp, wardenApproval: wardenApp, status: overall };
@@ -1439,9 +1524,9 @@ const FacultyDashboard = ({
       let hodApp = req.hodApproval;
       let wardenApp = req.wardenApproval;
       
-      if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD) hodApp = RequestStatus.REJECTED;
+      if (isHOD || isClassAdvisor) hodApp = RequestStatus.REJECTED;
       if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.WARDEN) wardenApp = RequestStatus.REJECTED;
-      if (user.role === UserRole.PRINCIPAL) {
+      if (isPrincipal) {
         hodApp = RequestStatus.REJECTED;
         wardenApp = RequestStatus.REJECTED;
       }
@@ -1456,30 +1541,48 @@ const FacultyDashboard = ({
 
     return (
       <div className="space-y-6 animate-fade-in">
-        <h2 className="text-2xl font-bold text-indigo-900">Student Requests</h2>
+        <h2 className="text-2xl font-bold text-indigo-900 mt-8">Requests Management</h2>
+        
+        <div className="flex gap-4 border-b border-gray-200">
+          {showMyRequests && (
+            <button onClick={() => setRequestTab('MY_REQUESTS')} className={`pb-2 font-bold ${requestTab === 'MY_REQUESTS' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-gray-500 hover:text-gray-800'}`}>
+              My Requests ({myRequests.length})
+            </button>
+          )}
+          {showStudentRequests && (
+            <button onClick={() => setRequestTab('STUDENT_REQUESTS')} className={`pb-2 font-bold ${requestTab === 'STUDENT_REQUESTS' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-gray-500 hover:text-gray-800'}`}>
+              Student Requests ({studentRequests.length})
+            </button>
+          )}
+          {showFacultiesRequests && (
+            <button onClick={() => setRequestTab('FACULTIES_REQUESTS')} className={`pb-2 font-bold ${requestTab === 'FACULTIES_REQUESTS' ? 'border-b-2 border-indigo-600 text-indigo-600' : 'text-gray-500 hover:text-gray-800'}`}>
+              Faculty Requests ({facultiesRequests.length})
+            </button>
+          )}
+        </div>
+
         <div className="bg-white rounded-xl shadow overflow-hidden">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500">
-                <th className="p-4 font-bold">Student</th>
+                <th className="p-4 font-bold">Requester</th>
                 <th className="p-4 font-bold">Type</th>
+                <th className="p-4 font-bold">Target</th>
                 <th className="p-4 font-bold">Reason</th>
                 <th className="p-4 font-bold">Date</th>
                 <th className="p-4 font-bold">Status</th>
-                <th className="p-4 font-bold">Actions</th>
+                {requestTab !== 'MY_REQUESTS' && <th className="p-4 font-bold">Actions</th>}
               </tr>
             </thead>
             <tbody>
-              {filteredRequests.length === 0 && (
-                <tr><td colSpan={6} className="p-8 text-center text-gray-400">No pending requests.</td></tr>
-              )}
-              {filteredRequests.map(r => (
+              {activeList.map(r => (
                 <tr key={r.id} className="border-b hover:bg-gray-50">
                   <td className="p-4">
                     <p className="font-bold text-gray-800">{r.studentName}</p>
-                    <p className="text-xs text-gray-500">{r.department} • {r.collegeClass}</p>
+                    <p className="text-xs text-gray-500">{r.department} • {r.collegeClass || 'Faculty'}</p>
                   </td>
                   <td className="p-4 font-bold text-gray-800">{r.type}</td>
+                  <td className="p-4 text-xs font-bold text-indigo-600">{r.targetRole || 'HOD'}</td>
                   <td className="p-4 text-gray-600 max-w-xs truncate">{r.reason}</td>
                   <td className="p-4 text-gray-600">{r.date}</td>
                   <td className="p-4">
@@ -1488,39 +1591,51 @@ const FacultyDashboard = ({
                       r.status === RequestStatus.REJECTED ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'
                     }`}>{r.status}</span>
                   </td>
-                  <td className="p-4">
-                    {(() => {
-                      let canAct = false;
-                      if (r.status?.toLowerCase() === 'pending') {
-                        if (user.role === UserRole.PRINCIPAL) canAct = true;
-                        else if (user.role === UserRole.FACULTY) {
-                          const fRole = (user as Faculty).facultyRole;
-                          if (fRole === FacultyRole.HOD && r.hodApproval?.toLowerCase() === 'pending') canAct = true;
-                          if (fRole === FacultyRole.WARDEN && r.wardenApproval?.toLowerCase() === 'pending') canAct = true;
+                  {requestTab !== 'MY_REQUESTS' && (
+                    <td className="p-4">
+                      {(() => {
+                        let canAct = false;
+                        if (r.status?.toLowerCase() === 'pending') {
+                          if (isPrincipal) canAct = true;
+                          else if (isHOD) {
+                            if (r.targetRole === 'PRINCIPAL') {
+                               if (r.hodApproval?.toLowerCase() === 'pending') canAct = true;
+                            } else {
+                               if (r.hodApproval?.toLowerCase() === 'pending') canAct = true;
+                            }
+                          } else if (isClassAdvisor) {
+                            if (r.targetRole === 'CLASS_ADVISOR' && r.hodApproval?.toLowerCase() === 'pending') canAct = true;
+                          }
+                          
+                          if (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.WARDEN && r.wardenApproval?.toLowerCase() === 'pending') canAct = true;
                         }
-                      }
-                      
-                      return canAct ? (
-                        <div className="flex gap-2">
-                          <button onClick={() => handleApprove(r)} className="p-2 bg-green-100 text-green-600 rounded hover:bg-green-200 transition"><Check size={18}/></button>
-                          <button onClick={() => handleReject(r)} className="p-2 bg-red-100 text-red-600 rounded hover:bg-red-200 transition"><X size={18}/></button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-gray-400 italic">
-                          {r.status?.toLowerCase() === 'pending' ? "Waiting for other approvals" : "Actioned"}
-                        </span>
-                      );
-                    })()}
-                  </td>
+                        
+                        return canAct ? (
+                          <div className="flex gap-2">
+                            <button onClick={() => handleApprove(r)} className="p-2 bg-green-100 text-green-600 rounded hover:bg-green-200 transition"><Check size={18}/></button>
+                            <button onClick={() => handleReject(r)} className="p-2 bg-red-100 text-red-600 rounded hover:bg-red-200 transition"><X size={18}/></button>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-gray-400 italic">
+                            {r.status?.toLowerCase() === 'pending' ? "Waiting for other approvals" : "Actioned"}
+                          </span>
+                        );
+                      })()}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
+          {activeList.length === 0 && (
+            <div className="p-8 text-center text-gray-400">
+              No requests in this section.
+            </div>
+          )}
         </div>
       </div>
     );
   };
-
   const handleUpdateNoDue = async (studentId: string, subjectId: string, status: NoDueStatus) => {
     const subject = subjects.find(s => s.id === subjectId);
     const subjectName = subject?.name || 'Unknown Subject';
@@ -2364,7 +2479,7 @@ const FacultyDashboard = ({
                         <div className="text-xs text-blue-400 uppercase font-bold">Performance Score</div>
                      </div>
                      <div className="text-center p-4 bg-green-50 rounded-xl">
-                        <div className="text-3xl font-bold text-green-600">{selectedStudent.attendance}%</div>
+                        <div className="text-3xl font-bold text-green-600">{selectedStudent.attendance ?? 100}%</div>
                         <div className="text-xs text-green-400 uppercase font-bold">Attendance</div>
                      </div>
                      <div className="text-center p-4 bg-purple-50 rounded-xl">
@@ -2654,12 +2769,12 @@ const FacultyDashboard = ({
       {canManageFaculty && (
       <div className="bg-white rounded-xl shadow p-6">
          <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-indigo-900"><UserPlus size={20}/> Add Faculty</h3>
-         <form onSubmit={handleAddFaculty} className="space-y-4">
-            <input required placeholder="Faculty Name" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.name} onChange={e => setNewFaculty({...newFaculty, name: e.target.value})} />
-            <input required placeholder="Username (Login ID)" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.username} onChange={e => setNewFaculty({...newFaculty, username: e.target.value})} />
-            <input required placeholder="Password" type="password" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.password} onChange={e => setNewFaculty({...newFaculty, password: e.target.value})} />
-            <div className="grid grid-cols-2 gap-2">
-                <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.department} onChange={e => setNewFaculty({...newFaculty, department: e.target.value as Department})} disabled={isHOD}>
+         <form onSubmit={handleAddFaculty} className="mb-6 bg-white p-6 rounded-lg border shadow-sm">
+            <h4 className="font-bold text-gray-700 mb-4">Add New Faculty</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                <input required placeholder="Faculty Name" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.name} onChange={e => setNewFaculty({...newFaculty, name: e.target.value})} />
+                <input required placeholder="Email" type="email" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.email} onChange={e => setNewFaculty({...newFaculty, email: e.target.value})} />
+                <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.department} onChange={e => setNewFaculty({...newFaculty, department: e.target.value as Department})}>
                     {Object.values(Department).map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
                 <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.facultyRole} onChange={e => setNewFaculty({...newFaculty, facultyRole: e.target.value as FacultyRole})}>
@@ -2668,8 +2783,6 @@ const FacultyDashboard = ({
             </div>
             <button className="w-full bg-indigo-600 text-white font-bold rounded py-2 hover:bg-indigo-700">Create Faculty</button>
          </form>
-
-         {renderHODManage()}
 
          <div className="mt-8">
             <h4 className="font-bold text-gray-700 mb-2">Existing Faculty</h4>
@@ -2782,14 +2895,12 @@ const FacultyDashboard = ({
                <CheckCircle size={16} className="inline mr-2"/> Attendance
              </button>
            )}
-           {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && ((user as Faculty).facultyRole === FacultyRole.HOD || (user as Faculty).facultyRole === FacultyRole.WARDEN))) && (
              <button 
                onClick={() => setView('requests')} 
                className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'requests' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
              >
                <FileText size={16} className="inline mr-2"/> Requests
              </button>
-           )}
 
            {user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD && (
              <>
@@ -2845,6 +2956,75 @@ const FacultyDashboard = ({
       </div>
 
       {renderContent()}
+
+      {user.role === UserRole.FACULTY && (
+        <>
+          {/* FAB for Faculty */}
+          <div className="fixed bottom-8 right-8 flex flex-col items-end z-40">
+            {showFabMenu && (
+               <div className="flex flex-col gap-3 mb-4 items-end animate-fade-in-up">
+                 <button onClick={() => { setFacultyActionType('request'); setShowFacultyActionModal(true); setShowFabMenu(false); }} className="flex items-center gap-2 bg-white text-gray-700 px-4 py-2 rounded-lg shadow-lg hover:bg-gray-50">
+                    Request <FileText size={18} className="text-purple-500"/>
+                 </button>
+                 <button onClick={() => { setFacultyActionType('submission'); setShowFacultyActionModal(true); setShowFabMenu(false); }} className="flex items-center gap-2 bg-white text-gray-700 px-4 py-2 rounded-lg shadow-lg hover:bg-gray-50">
+                    Submission <Upload size={18} className="text-blue-500"/>
+                 </button>
+               </div>
+            )}
+            <button onClick={() => setShowFabMenu(!showFabMenu)} className="w-14 h-14 bg-indigo-600 text-white rounded-full flex items-center justify-center shadow-2xl hover:bg-indigo-700 hover:scale-105 transition-all focus:outline-none">
+              <Plus size={28} className={`transition-transform ${showFabMenu ? 'rotate-45' : ''}`} />
+            </button>
+          </div>
+
+          {/* Faculty Action Modal */}
+          {showFacultyActionModal && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+               <div className="bg-white rounded-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                  <div className="flex justify-between mb-4"><h3 className="font-bold text-lg">New {facultyActionType === 'request' ? 'Request' : 'Submission'}</h3><button onClick={() => setShowFacultyActionModal(false)}><X/></button></div>
+                  
+                  {facultyActionType === 'request' ? (
+                    <form onSubmit={handleSendFacultyRequest} className="space-y-4">
+                      <div>
+                        <label className="text-xs font-bold text-gray-500">Request Target</label>
+                        <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={facultyRequestTarget} onChange={e => setFacultyRequestTarget(e.target.value as any)}>
+                          {(user as Faculty).facultyRole !== FacultyRole.HOD && <option value="HOD">HOD</option>}
+                          <option value="PRINCIPAL">Principal</option>
+                        </select>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-xs font-bold text-gray-500">Type</label>
+                          <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={requestType} onChange={e => setRequestType(e.target.value as any)}>
+                            <option value={RequestType.GATE_PASS}>Gate Pass</option>
+                            <option value={RequestType.OUTPASS}>Outpass</option>
+                            <option value={RequestType.LEAVE}>Leave</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-xs font-bold text-gray-500">Date</label>
+                          <input required type="date" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={requestDate} onChange={e => setRequestDate(e.target.value)} />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-gray-500">Reason</label>
+                        <textarea required className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded h-24" placeholder="Explain your reason..." value={requestReason} onChange={e => setRequestReason(e.target.value)} />
+                      </div>
+                      <button type="submit" className="w-full bg-indigo-600 text-white font-bold rounded py-3 hover:bg-indigo-700 transition shadow-lg">Submit Request</button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleSendFacultySubmission} className="space-y-4">
+                       <input required className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" placeholder="Title" value={submissionTitle} onChange={e => setSubmissionTitle(e.target.value)}/>
+                       <textarea required className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded h-20" placeholder="Description" value={submissionDesc} onChange={e => setSubmissionDesc(e.target.value)}/>
+                       <input type="url" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" placeholder="Link / URL (Optional)" value={submissionLink} onChange={e => setSubmissionLink(e.target.value)}/>
+                       <button type="submit" className="w-full bg-indigo-600 text-white font-bold rounded py-3 hover:bg-indigo-700 transition shadow-lg">Submit</button>
+                    </form>
+                  )}
+               </div>
+            </div>
+          )}
+        </>
+      )}
+
     </div>
   );
 };
@@ -3041,14 +3221,14 @@ const StudentProfile = ({ user, setUser, setStudents, showSuccess, showError, up
 const StudentDashboard = ({ 
     user, submissions, facultyList, departments, gatePassRequests, onUpload, onSendMessage, onSendGatePassRequest,
     studentSubjects, hallTicketRequests, setHallTicketRequests, showSuccess, showError,
-    setUser, setStudents
+    setUser, setStudents, myAttendanceHistory
   }: { 
     user: Student, submissions: Submission[], facultyList: Faculty[], departments: DepartmentData[], gatePassRequests: GatePassRequest[],
     onUpload: (sub: Submission) => void, onSendMessage: (toId: string, content: string) => void,
     onSendGatePassRequest: (req: GatePassRequest) => void,
     studentSubjects: StudentSubject[], hallTicketRequests: HallTicketRequest[], setHallTicketRequests: React.Dispatch<React.SetStateAction<HallTicketRequest[]>>,
     showSuccess: (msg: string) => void, showError: (msg: string) => void,
-    setUser: any, setStudents: any
+    setUser: any, setStudents: any, myAttendanceHistory: AttendanceRecord[]
   }) => {
   
   const [view, setView] = useState<'home' | 'requests' | 'no_dues' | 'status' | 'profile'>('home');
@@ -3061,6 +3241,7 @@ const StudentDashboard = ({
   const [requestType, setRequestType] = useState<RequestType>(RequestType.GATE_PASS);
   const [requestReason, setRequestReason] = useState('');
   const [requestDate, setRequestDate] = useState('');
+  const [studentRequestTarget, setStudentRequestTarget] = useState<'HOD' | 'CLASS_ADVISOR' | 'PRINCIPAL'>('HOD');
   
   const handleSendRequest = (e: React.FormEvent) => {
     e.preventDefault();
@@ -3068,6 +3249,7 @@ const StudentDashboard = ({
       id: `req${Date.now()}`,
       studentId: user.rollNo,
       studentName: user.name,
+      targetRole: studentRequestTarget,
       type: requestType,
       reason: requestReason,
       date: requestDate,
@@ -3350,9 +3532,9 @@ const StudentDashboard = ({
                  <span className="text-gray-500 text-sm font-medium">Attendance</span>
                  <div className="flex items-center gap-2">
                    <div className="w-24 bg-gray-200 rounded-full h-2">
-                     <div className="bg-green-500 h-2 rounded-full" style={{ width: `${user.attendance}%` }}></div>
+                     <div className="bg-green-500 h-2 rounded-full" style={{ width: `${user.attendance ?? 100}%` }}></div>
                    </div>
-                   <span className="font-bold text-green-600 text-sm">{user.attendance}%</span>
+                   <span className="font-bold text-green-600 text-sm">{user.attendance ?? 100}%</span>
                  </div>
                </div>
                <div className="flex justify-between items-center">
@@ -3471,6 +3653,42 @@ const StudentDashboard = ({
             </div>
 
             <div className="bg-white rounded-xl shadow p-6">
+              <h3 className="font-bold text-lg mb-4 flex justify-between items-center">
+                <div className="flex items-center gap-2"><CheckCircle size={18}/> Attendance History</div>
+                <span className="text-xs font-bold text-green-600 bg-green-100 px-3 py-1 rounded-full">Overall: {user.attendance ?? 100}%</span>
+              </h3>
+              <div className="overflow-x-auto max-h-60 overflow-y-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead className="sticky top-0 bg-white">
+                    <tr className="bg-gray-50 border-b">
+                      <th className="p-3 font-bold text-gray-600">Date</th>
+                      <th className="p-3 font-bold text-gray-600">Period</th>
+                      <th className="p-3 font-bold text-gray-600">Status</th>
+                      <th className="p-3 font-bold text-gray-600">Faculty</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {myAttendanceHistory.length === 0 && (
+                      <tr><td colSpan={4} className="p-4 text-center text-gray-400">No attendance records found.</td></tr>
+                    )}
+                    {myAttendanceHistory.map((rec: AttendanceRecord, i: number) => (
+                      <tr key={i} className="border-b hover:bg-gray-50 transition">
+                        <td className="p-3 text-gray-700 font-medium">{rec.date}</td>
+                        <td className="p-3 text-gray-600">{rec.period}</td>
+                        <td className="p-3">
+                          <span className={`px-2 py-1 rounded text-xs font-bold ${rec.status === 'Present' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                            {rec.status}
+                          </span>
+                        </td>
+                        <td className="p-3 text-gray-600">{rec.facultyName || 'Unknown'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-xl shadow p-6">
               <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><FileText size={18}/> Submission History</h3>
               <div className="flex flex-col md:flex-row">
                  <div className="flex-1 space-y-3 max-h-60 overflow-y-auto pr-2">
@@ -3536,6 +3754,14 @@ const StudentDashboard = ({
               <button onClick={() => setShowRequestModal(false)}><X/></button>
             </div>
             <form onSubmit={handleSendRequest} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-gray-500">Request Target</label>
+                <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded focus:ring-2 focus:ring-indigo-500 outline-none" value={studentRequestTarget} onChange={e => setStudentRequestTarget(e.target.value as any)}>
+                  <option value="CLASS_ADVISOR">Class Advisor</option>
+                  <option value="HOD">HOD</option>
+                  <option value="PRINCIPAL">Principal</option>
+                </select>
+              </div>
               <div className="space-y-1">
                 <label className="text-xs font-bold text-gray-500">Request Type</label>
                 <div className="flex flex-wrap gap-4">
@@ -4081,11 +4307,29 @@ export default function App() {
     setTimeout(() => setErrorMessage(null), 3000);
   };
 
+  const [myAttendanceHistory, setMyAttendanceHistory] = useState<AttendanceRecord[]>([]);
+
+  // Keep user session state in sync with latest loaded data
+  useEffect(() => {
+    if (user && user.role === UserRole.STUDENT && students.length > 0) {
+       const updatedStudent = students.find(s => s.rollNo === (user as Student).rollNo);
+       if (updatedStudent && updatedStudent.attendance !== (user as Student).attendance) {
+          setUser(prev => prev ? { ...prev, attendance: updatedStudent.attendance } : prev);
+       }
+    }
+  }, [students, user]);
+
   useEffect(() => {
     if (user) {
       sessionStorage.setItem('smart_college_user', JSON.stringify(user));
+      if (user.role === UserRole.STUDENT) {
+         fetchStudentAttendanceHistory(user.id).then(data => {
+           setMyAttendanceHistory(data);
+         }).catch(err => console.error("Error fetching attendance history", err));
+      }
     } else {
       sessionStorage.removeItem('smart_college_user');
+      setMyAttendanceHistory([]);
     }
   }, [user]);
 
@@ -4200,6 +4444,7 @@ export default function App() {
             showError={showError}
             setUser={setUser}
             setStudents={setStudents}
+            myAttendanceHistory={myAttendanceHistory}
           />
         )}
       </motion.main>

@@ -133,7 +133,7 @@ export const fetchGatePassRequests = async (): Promise<GatePassRequest[]> => {
   
   const { data, error } = await supabase
     .from('requests')
-    .select('*, students(name, department, college_class, section)')
+    .select('*, students(full_name, year, section, departments(department_code))')
     .order('created_at', { ascending: false });
     
   if (error) {
@@ -142,18 +142,20 @@ export const fetchGatePassRequests = async (): Promise<GatePassRequest[]> => {
   }
   
   return data.map((req: any) => ({
-    id: req.id,
-    studentId: req.student_id,
-    studentName: req.students?.name || 'Unknown',
-    type: req.type,
+    id: req.request_id,
+    studentId: req.student_roll_number,
+    studentName: req.students?.full_name || 'Unknown',
+    facultyId: req.faculty_id,
+    targetRole: req.target_role,
+    type: req.request_type,
     reason: req.reason,
     date: req.date,
     status: req.status,
     hodApproval: req.hod_approval,
     wardenApproval: req.warden_approval,
     createdAt: req.created_at,
-    department: req.students?.department,
-    collegeClass: req.students?.college_class,
+    department: req.students?.departments?.department_code,
+    collegeClass: req.students?.year,
     section: req.students?.section
   }));
 };
@@ -164,7 +166,9 @@ export const createGatePassRequest = async (req: GatePassRequest) => {
   const { data, error } = await supabase
     .from('requests')
     .insert([{
-      student_roll_number: req.studentId,
+      student_roll_number: req.studentId || null,
+      faculty_id: req.facultyId || null,
+      target_role: req.targetRole || null,
       request_type: req.type,
       reason: req.reason,
       date: req.date,
@@ -181,6 +185,8 @@ export const createGatePassRequest = async (req: GatePassRequest) => {
     id: data.request_id,
     studentId: data.student_roll_number,
     studentName: data.students?.full_name || req.studentName,
+    facultyId: (data as any).faculty_id,
+    targetRole: (data as any).target_role,
     type: data.request_type,
     reason: data.reason,
     date: data.date,
@@ -209,7 +215,7 @@ export const updateRequestStatus = async (requestId: string, updates: any) => {
   if (error) throw error;
 };
 
-// --- NO DUES CLEARANCE ---
+  // --- NO DUES CLEARANCE ---
 
 export const fetchStudentSubjects = async (): Promise<StudentSubject[]> => {
   if (!isSupabaseConfigured()) return [];
@@ -940,7 +946,9 @@ export const submitAttendanceToDB = async (records: any[]) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
   
   // records should be an array of objects matching the student_attendance table
-  const { error } = await supabase.from('student_attendance').upsert(records, {
+  // @ts-ignore
+  const { error } = await supabase// @ts-ignore
+    .from('student_attendance').upsert(records, {
     onConflict: 'student_id, date, period',
     ignoreDuplicates: false
   });
@@ -970,4 +978,19 @@ export const fetchStudentAttendanceHistory = async (studentId: string): Promise<
     facultyId: record.faculty_id,
     facultyName: record.faculty_name
   }));
+};
+
+export const submitFacultySubmission = async (facultyId: string, submission: any) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  // @ts-ignore
+  const { error } = await supabase.from('faculty_submissions').insert([{
+    faculty_id: facultyId,
+    title: submission.title,
+    description: submission.description,
+    target_role: submission.targetRole,
+    file_url: submission.fileUrl,
+    date: submission.date,
+    status: submission.status
+  }]);
+  if (error) throw error;
 };

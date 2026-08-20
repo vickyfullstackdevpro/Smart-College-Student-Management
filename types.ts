@@ -91,18 +91,20 @@ export interface HallTicketRequest {
 
 export interface GatePassRequest {
   id: string;
-  studentId: string;
-  studentName: string;
-  type: RequestType;
+  studentId?: string; // Made optional for faculty requests
+  studentName?: string;
+  facultyId?: string; // Added for faculty tracking
+  targetRole?: string; // HOD or Principal
+  type: RequestType | string; // Allow arbitrary string for faculty requests if needed
   reason: string;
   date: string;
   status: RequestStatus;
   hodApproval: RequestStatus;
   wardenApproval?: RequestStatus; // Only for Outpass
   createdAt: string;
-  department: Department;
-  collegeClass: string;
-  section: Section;
+  department?: Department; // Optional for faculty
+  collegeClass?: string;
+  section?: Section;
 }
 
 export interface User {
