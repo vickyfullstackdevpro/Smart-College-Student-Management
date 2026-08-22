@@ -129,6 +129,7 @@ export type Database = {
           },
         ]
       }
+
       departments: {
         Row: {
           created_at: string | null
@@ -802,6 +803,109 @@ export type Database = {
             referencedRelation: "subjects"
             referencedColumns: ["subject_id"]
           },
+        ]
+      }
+      student_attendance: {
+        Row: {
+          id: string
+          student_id: string
+          date: string
+          status: string
+          period: string
+          faculty_id: string | null
+          faculty_name: string | null
+          created_at: string | null
+        }
+        Insert: {
+          id?: string
+          student_id: string
+          date: string
+          status: string
+          period: string
+          faculty_id?: string | null
+          faculty_name?: string | null
+          created_at?: string | null
+        }
+        Update: {
+          id?: string
+          student_id?: string
+          date?: string
+          status?: string
+          period?: string
+          faculty_id?: string | null
+          faculty_name?: string | null
+          created_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_attendance_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["roll_number"]
+          },
+          {
+            foreignKeyName: "student_attendance_faculty_id_fkey"
+            columns: ["faculty_id"]
+            isOneToOne: false
+            referencedRelation: "faculties"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      internal_marks: {
+        Row: {
+          id: string
+          student_id: string
+          subject_id: string
+          faculty_id: string | null
+          mark: number
+          max_mark: number
+          created_at: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          id?: string
+          student_id: string
+          subject_id: string
+          faculty_id?: string | null
+          mark: number
+          max_mark?: number
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          id?: string
+          student_id?: string
+          subject_id?: string
+          faculty_id?: string | null
+          mark?: number
+          max_mark?: number
+          created_at?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "internal_marks_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["roll_number"]
+          },
+          {
+            foreignKeyName: "internal_marks_subject_id_fkey"
+            columns: ["subject_id"]
+            isOneToOne: false
+            referencedRelation: "subjects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "internal_marks_faculty_id_fkey"
+            columns: ["faculty_id"]
+            isOneToOne: false
+            referencedRelation: "faculties"
+            referencedColumns: ["id"]
+          }
         ]
       }
     }

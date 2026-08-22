@@ -464,6 +464,17 @@ export const updateHallTicketRequestStatus = async (id: string, status: RequestS
   if (error) throw error;
 };
 
+export const deleteHallTicketRequest = async (id: string) => {
+  if (!isSupabaseConfigured()) return;
+  
+  const { error } = await supabase
+    .from('hall_ticket_requests')
+    .delete()
+    .eq('id', id);
+    
+  if (error) throw error;
+};
+
 export const addStudentToDB = async (student: any) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
   
@@ -785,7 +796,7 @@ export const addFacultySubjectMappingToDB = async (facultyId: string, subjectId:
       no_due_status: 'PENDING'
     }));
     
-    await supabase.from('student_subjects').upsert(studentSubjectsToInsert, { onConflict: 'student_id, subject_id', ignoreDuplicates: true });
+    await supabase.from('student_subjects').upsert(studentSubjectsToInsert, { onConflict: 'student_id,subject_id', ignoreDuplicates: true });
   }
 
   return mappingData;
@@ -825,7 +836,7 @@ export const updateFacultySubjectMappingToDB = async (id: string, facultyId: str
       no_due_status: 'PENDING'
     }));
     
-    await supabase.from('student_subjects').upsert(studentSubjectsToInsert, { onConflict: 'student_id, subject_id', ignoreDuplicates: true });
+    await supabase.from('student_subjects').upsert(studentSubjectsToInsert, { onConflict: 'student_id,subject_id', ignoreDuplicates: true });
   }
 
   return mappingData;
@@ -946,10 +957,9 @@ export const submitAttendanceToDB = async (records: any[]) => {
   if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
   
   // records should be an array of objects matching the student_attendance table
-  // @ts-ignore
-  const { error } = await supabase// @ts-ignore
+  const { error } = await supabase
     .from('student_attendance').upsert(records, {
-    onConflict: 'student_id, date, period',
+    onConflict: 'student_id,date,period',
     ignoreDuplicates: false
   });
   
@@ -994,3 +1004,52 @@ export const submitFacultySubmission = async (facultyId: string, submission: any
   }]);
   if (error) throw error;
 };
+
+export const fetchAllInternalMarks = async (): Promise<any[]> => {
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await supabase
+    .from("internal_marks")
+    .select("*, subjects(subject_name, subject_code)");
+    
+  if (error) {
+    console.error("Error fetching internal marks:", error);
+    return [];
+  }
+  
+  return data.map((d: any) => ({
+    id: d.id,
+    student_id: d.student_id,
+    subject_id: d.subject_id,
+    faculty_id: d.faculty_id,
+    mark: d.mark,
+    max_mark: d.max_mark,
+    created_at: d.created_at,
+    updated_at: d.updated_at,
+    subject: d.subjects ? `${d.subjects.subject_code} - ${d.subjects.subject_name}` : undefined
+  }));
+};
+
+export const upsertInternalMark = async (
+  studentId: string,
+  subjectId: string,
+  facultyId: string,
+  mark: number,
+  maxMark: number = 100
+) => {
+  if (!isSupabaseConfigured()) return;
+  
+  const { error } = await supabase
+    .from("internal_marks")
+    .upsert({
+      student_id: studentId,
+      subject_id: subjectId,
+      faculty_id: facultyId,
+      mark: mark,
+      max_mark: maxMark,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "student_id,subject_id" });
+    
+  if (error) throw error;
+};
+
+

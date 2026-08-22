@@ -14,7 +14,7 @@ export const analyzeStudentData = async (
 
   const prompt = `
     Analyze the following student data for academic performance monitoring.
-    Student: ${student.name}, Dept: ${student.department}, Score: ${student.performanceScore}%, Attendance: ${student.attendance}%.
+    Student: ${student.name}, Dept: ${student.department}, Attendance: ${student.attendance}%.
     Submissions: ${submissions.map(s => `${s.type}: ${s.title}`).join(", ")}.
 
     Provide a JSON response with:
@@ -66,7 +66,7 @@ export const analyzeFacultyData = async (
 
   const deptStudents = students.filter(s => s.department === faculty.department);
   const avgPerformance = deptStudents.length > 0 
-    ? deptStudents.reduce((acc, s) => acc + (s.performanceScore || 0), 0) / deptStudents.length 
+    ? deptStudents.reduce((acc, s) => acc + (s.academicScore || 0), 0) / deptStudents.length 
     : 0;
 
   const prompt = `
@@ -127,7 +127,7 @@ export const queryDatabase = async (
     You are an AI assistant for a College Management Portal.
     You have access to the current database of students and faculty.
     
-    Students: ${JSON.stringify(students.map(s => ({ id: s.id, name: s.name, regNo: s.studentRegNo, dept: s.department, attendance: s.attendance, performance: s.performanceScore })))}
+    Students: ${JSON.stringify(students.map(s => ({ id: s.id, name: s.name, regNo: s.studentRegNo, dept: s.department, attendance: s.attendance, performance: s.academicScore })))}
     Faculty: ${JSON.stringify(facultyList.map(f => ({ id: f.id, name: f.name, role: f.facultyRole, dept: f.department })))}
     
     Answer the user's query based on this data. 

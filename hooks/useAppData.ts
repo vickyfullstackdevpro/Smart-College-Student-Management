@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
-import { Student, Faculty, Principal, PendingRequest, GatePassRequest, DepartmentData, Submission, Message, StudentSubject, HallTicketRequest, Subject, FacultyClassMapping, ClassAdvisorMapping, Transaction, ResidentialStatus } from '../types';
-import { fetchPendingRegistrations, fetchHallTicketRequests } from '../services/supabaseApi';
+import { Student, Faculty, Principal, PendingRequest, GatePassRequest, DepartmentData, Submission, Message, StudentSubject, HallTicketRequest, Subject, FacultyClassMapping, ClassAdvisorMapping, Transaction, ResidentialStatus, InternalMark } from '../types';
+import { fetchPendingRegistrations, fetchHallTicketRequests, fetchAllInternalMarks } from '../services/supabaseApi';
 
 export const useAppData = () => {
   const [students, setStudents] = useState<Student[]>([]);
@@ -18,14 +18,15 @@ export const useAppData = () => {
   const [facultyMappings, setFacultyMappings] = useState<FacultyClassMapping[]>([]);
   const [classAdvisors, setClassAdvisors] = useState<ClassAdvisorMapping[]>([]);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [internalMarks, setInternalMarks] = useState<InternalMark[]>([]);
 
   useEffect(() => {
     async function loadData() {
       try {
         const [
-          { data: st }, { data: fa }, { data: pr },
-          { data: sub }, { data: fmap }, { data: cadv }, { data: ssub },
-          { data: gpass }, { data: fees }, { data: depts }
+          { data: st }, { data: fa }, { data: pr }, { data: sub },
+          { data: fmap }, { data: cadv }, { data: ssub },
+          { data: gpass }, { data: fees }, { data: depts }, { data: imarks }
         ] = await Promise.all([
           supabase.from('students').select(`*, departments(department_code)`),
           supabase.from('faculties').select(`*, departments!faculties_department_id_fkey(department_code)`),
@@ -36,7 +37,8 @@ export const useAppData = () => {
           supabase.from('student_subjects').select('*'),
           supabase.from('requests').select('*, students(full_name, year, section, departments(department_code))'),
           supabase.from('fee_details').select('*'),
-          supabase.from('departments').select('*')
+          supabase.from('departments').select('*'),
+          supabase.from('internal_marks').select('*')
         ]);
         
         if (st) setStudents(st.map((s: any) => ({ ...s, id: s.user_id, regNo: s.user_id, rollNo: s.roll_number, name: s.full_name, department: s.departments?.department_code, collegeClass: s.year, section: s.section, residentialStatus: s.accommodation_type === 'hosteler' ? ResidentialStatus.HOSTELER : ResidentialStatus.DAY_SCHOLAR, attendance: s.attendance_percentage || 100, performanceScore: 100, cgpa: s.cgpa, bloodGroup: s.blood_group, fatherName: s.parent_names, guardianContact: s.parent_phone_numbers, permanentAddress: s.address, currentAddress: s.address, roomNumber: s.room_number, busNumber: s.bus_number })));
@@ -45,6 +47,7 @@ export const useAppData = () => {
         if (sub) setSubjects(sub.map((s: any) => ({ ...s, id: s.subject_id, name: s.subject_name, code: s.subject_code, department: s.departments?.department_code, semester: s.semester?.toString() })));
         if (fmap) setFacultyMappings(fmap.map((m: any) => ({ ...m, id: m.id, facultyId: m.faculty_id, subjectId: m.subject_id, collegeClass: m.year, department: m.departments?.department_code, section: m.section })));
         if (cadv) setClassAdvisors(cadv.map((c: any) => ({ id: c.id, facultyId: c.faculty_id, department: c.departments?.department_code, collegeClass: c.year, section: c.section })));
+        if (imarks) setInternalMarks(imarks);
         if (ssub) setStudentSubjects(ssub.map((s: any) => ({ ...s, id: s.id, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status, subjectName: s.subject_name })));
         if (gpass) setGatePassRequests(gpass.map((g: any) => ({ ...g, id: g.request_id, studentId: g.student_roll_number, studentName: g.students?.full_name || 'Unknown', type: g.request_type, hodApproval: g.hod_approval, wardenApproval: g.warden_approval, status: g.status, reason: g.reason, date: g.date, department: g.students?.departments?.department_code, collegeClass: g.students?.year, section: g.students?.section, targetRole: g.target_role, facultyId: g.faculty_id })));
         if (depts) setDepartments(depts.map((d: any) => ({ id: d.id, departmentName: d.department_name, departmentCode: d.department_code, saturdayMapping: d.saturday_mapping })));
@@ -54,6 +57,8 @@ export const useAppData = () => {
           setPendingRequests(pending);
           const hallTickets = await fetchHallTicketRequests();
           setHallTicketRequests(hallTickets);
+          const imarks = await fetchAllInternalMarks();
+          setInternalMarks(imarks);
         } catch(err) { console.error("Secondary fetch error", err); }
 
       } catch (e) { console.error('Data load error:', e); }
@@ -62,6 +67,7 @@ export const useAppData = () => {
   }, []);
 
   return {
+    internalMarks, setInternalMarks,
     students, setStudents,
     facultyList, setFacultyList,
     principal, setPrincipal,

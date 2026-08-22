@@ -14,7 +14,7 @@ try {
 } catch (e) {
   // Ignore
 }
-import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData, TimetableDBEntry, AttendanceRecord } from './types';
+import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData, TimetableDBEntry, AttendanceRecord, InternalMark } from './types';
 import { LogIn, UserPlus, Users, FileText, Activity, Upload, LogOut, CheckCircle, AlertCircle, Plus, MessageSquare, Trash2, Phone, Mail, ArrowLeft, X, Check, XCircle, Folder, Link as LinkIcon, Edit3, User as UserIcon, Settings, BookOpen, MapPin, Eye, EyeOff, Bot, Send, UserCheck, ShieldCheck, FileCheck, Ticket, ChevronLeft, Calendar, Clock, Save, Search } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { queryDatabase, analyzeStudentData, analyzeFacultyData } from './services/gemini';
@@ -23,7 +23,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend } from 'recharts';
 import { Gender, ResidentialStatus, RequestStatus, RequestType, GatePassRequest, Transaction } from './types';
 import { supabase } from './supabase';
-import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, updateSubjectToDB, deleteSubjectFromDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB, fetchAllTimetables, submitAttendanceToDB, fetchStudentAttendanceHistory, submitFacultySubmission } from './services/supabaseApi';
+import { loginUser, addStudentToDB, addFacultyToDB, updateStudentProfile, updateFacultyProfile, updateRequestStatus, upsertStudentSubjectNoDue, fetchHallTicketRequests, createHallTicketRequest, updateHallTicketRequestStatus, updateFacultyTimetable, updateSaturdayMapping, submitRegistrationRequest, fetchPendingRegistrations, createGatePassRequest, approveRegistration, rejectRegistration, addSubjectToDB, updateSubjectToDB, deleteSubjectFromDB, addFacultySubjectMappingToDB, updateFacultySubjectMappingToDB, deleteFacultySubjectMappingToDB, deleteStudentFromDB, deleteFacultyFromDB, fetchFacultyTimetableFromDB, fetchAllTimetables, submitAttendanceToDB, fetchStudentAttendanceHistory, submitFacultySubmission, upsertInternalMark, fetchAllInternalMarks } from './services/supabaseApi';
 
 // --- COMPONENTS ---
 
@@ -446,7 +446,7 @@ const Chatbot = ({ students, facultyList }: { students: Student[], facultyList: 
 const FacultyDashboard = ({ 
     user, students, submissions, facultyList, departments, pendingRequests, gatePassRequests, setStudents, setFacultyList, setPendingRequests, setGatePassRequests, messages, setUser,
     studentSubjects, setStudentSubjects, hallTicketRequests, setHallTicketRequests, subjects, setSubjects, facultyMappings, setFacultyMappings,
-    classAdvisors, setClassAdvisors, transactions, setTransactions, showSuccess, showError
+    classAdvisors, setClassAdvisors, transactions, setTransactions, internalMarks, setInternalMarks, showSuccess, showError
   }: { 
     user: Faculty | Principal, students: Student[], submissions: Submission[], facultyList: any[], departments: DepartmentData[], pendingRequests: PendingRequest[], gatePassRequests: GatePassRequest[],
     setStudents: React.Dispatch<React.SetStateAction<Student[]>>, setFacultyList: any, setPendingRequests: any, setGatePassRequests: any, messages: Message[], setUser: any,
@@ -454,10 +454,11 @@ const FacultyDashboard = ({
     subjects: Subject[], setSubjects: React.Dispatch<React.SetStateAction<Subject[]>>, facultyMappings: FacultyClassMapping[], setFacultyMappings: React.Dispatch<React.SetStateAction<FacultyClassMapping[]>>,
     classAdvisors: ClassAdvisorMapping[], setClassAdvisors: React.Dispatch<React.SetStateAction<ClassAdvisorMapping[]>>,
     transactions: Transaction[], setTransactions: React.Dispatch<React.SetStateAction<Transaction[]>>,
+    internalMarks: InternalMark[], setInternalMarks: React.Dispatch<React.SetStateAction<InternalMark[]>>,
     showSuccess: (msg: string) => void, showError: (msg: string) => void
   }) => {
   
-  const [view, setView] = useState<'profile' | 'home' | 'manage' | 'attendance' | 'faculty_list' | 'students' | 'subjects' | 'mappings' | 'class_advisors' | 'requests' | 'ai_chat' | 'no_dues' | 'hall_tickets' | 'warden_hostel' | 'office_mgmt' | 'timetable' | 'status'>('home');
+  const [view, setView] = useState<'profile' | 'home' | 'manage' | 'attendance' | 'faculty_list' | 'students' | 'subjects' | 'mappings' | 'class_advisors' | 'requests' | 'ai_chat' | 'no_dues' | 'hall_tickets' | 'warden_hostel' | 'office_mgmt' | 'timetable' | 'status' | 'internal_marks'>('home');
     const [requestTab, setRequestTab] = useState<'MY_REQUESTS' | 'STUDENT_REQUESTS' | 'FACULTIES_REQUESTS'>('STUDENT_REQUESTS');
 
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
@@ -466,6 +467,7 @@ const FacultyDashboard = ({
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedFaculty, setSelectedFaculty] = useState<Faculty | null>(null);
   const [selectedMapping, setSelectedMapping] = useState<FacultyClassMapping | null>(null);
+  const [selectedAdvisorClass, setSelectedAdvisorClass] = useState<ClassAdvisorMapping | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<any>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [showCallOverlay, setShowCallOverlay] = useState(false);
@@ -674,7 +676,7 @@ const FacultyDashboard = ({
         ...newStudent,
         id: studentId, // Use regNo as ID to match user_id from DB
         role: UserRole.STUDENT,
-        performanceScore: 70, 
+         
         attendance: 100, 
         collegeClass: newStudent.collegeClass || 'I Year',
         rollNo: studentId,
@@ -756,7 +758,7 @@ const FacultyDashboard = ({
               phone: req.phone || '',
               gender: req.gender || Gender.MALE,
               residentialStatus: req.residentialStatus || ResidentialStatus.DAY_SCHOLAR,
-              performanceScore: 0,
+              
               attendance: 0,
               fees: [
                 { id: 'f1', description: 'Tuition Fee', amount: 55000, status: 'Pending' as const },
@@ -994,7 +996,14 @@ const FacultyDashboard = ({
         showError(err.message || "Failed to delete mapping");
       }
     } else if (type === 'class_advisor') {
-      setClassAdvisors((prev: ClassAdvisorMapping[]) => prev.filter(a => a.id !== id));
+        try {
+          const { error } = await supabase.from('class_advisors').delete().eq('id', id);
+          if (error) throw error;
+          setClassAdvisors((prev: ClassAdvisorMapping[]) => prev.filter(a => a.id !== id));
+        } catch (err: any) {
+          showError(err.message || "Failed to delete class advisor");
+          return;
+        }
     }
     setItemToDelete(null);
     showSuccess(`${type.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')} Deleted Successfully`);
@@ -1202,13 +1211,13 @@ const FacultyDashboard = ({
     if (!newAdvisor.facultyId) return showError("Please select a faculty.");
     try {
       if (editingAdvisor) {
-        const { error } = await supabase.from('class_advisors').update({
+        const { data, error } = await supabase.from('class_advisors').update({
           faculty_id: newAdvisor.facultyId,
           year: newAdvisor.collegeClass,
           section: newAdvisor.section
-        }).eq('id', editingAdvisor.id);
+        }).eq('id', editingAdvisor.id).select().single();
         if (error) throw error;
-        setClassAdvisors(prev => prev.map(a => a.id === editingAdvisor.id ? { ...a, facultyId: newAdvisor.facultyId, collegeClass: newAdvisor.collegeClass, section: newAdvisor.section } : a));
+        setClassAdvisors(prev => prev.map(a => a.id === editingAdvisor.id ? { ...a, facultyId: data.faculty_id, collegeClass: data.year, section: data.section as Section } : a));
         showSuccess("Class Advisor updated successfully!");
         setEditingAdvisor(null);
       } else {
@@ -1683,6 +1692,166 @@ const FacultyDashboard = ({
     }
   };
 
+  const renderInternalMarks = () => {
+  if (user.role === UserRole.FACULTY) {
+    const myMappings = facultyMappings.filter(m => m.facultyId === user.id);
+    const myAdvisingClass = classAdvisors.find(a => a.facultyId === user.id);
+    
+    if (!selectedMapping && !selectedAdvisorClass) {
+      return (
+        <div className="space-y-6 animate-fade-in-up">
+          <h2 className="text-2xl font-bold text-gray-900 border-b pb-4">Internal Marks</h2>
+          
+          {myAdvisingClass && (
+            <div className="mb-8">
+              <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2"><Users size={20} className="text-indigo-600"/> My Class (Class Advisor)</h3>
+              <div className="bg-white p-6 rounded-xl shadow-sm border border-indigo-100 hover:shadow-md transition cursor-pointer" onClick={() => setSelectedAdvisorClass(myAdvisingClass)}>
+                <h3 className="text-lg font-bold text-indigo-900 mb-2">Class Advisor View</h3>
+                <p className="text-sm text-gray-500 mb-1">{myAdvisingClass.collegeClass} - Section {myAdvisingClass.section}</p>
+                <p className="text-sm text-gray-500">{myAdvisingClass.department}</p>
+              </div>
+            </div>
+          )}
+
+          <div>
+            <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2"><BookOpen size={20} className="text-indigo-600"/> Assigned Classes (Subject Faculty)</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {myMappings.map(mapping => {
+                const subject = subjects.find(s => s.id === mapping.subjectId);
+                return (
+                  <div key={mapping.id} onClick={() => setSelectedMapping(mapping)} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition cursor-pointer">
+                    <h3 className="text-lg font-bold text-indigo-900 mb-2">{subject?.name}</h3>
+                    <p className="text-sm text-gray-500 mb-1">{mapping.collegeClass} - Section {mapping.section}</p>
+                    <p className="text-sm text-gray-500">{mapping.department}</p>
+                  </div>
+                );
+              })}
+              {myMappings.length === 0 && <p className="text-gray-500">No classes assigned.</p>}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedAdvisorClass) {
+      const classStudents = students.filter(s => s.department === selectedAdvisorClass.department && s.collegeClass === selectedAdvisorClass.collegeClass && s.section === selectedAdvisorClass.section);
+      
+      // Get all subjects for this class's department/year
+      const classSubjects = subjects.filter(s => s.department === selectedAdvisorClass.department && s.semester === (selectedAdvisorClass.collegeClass.includes('I Year') ? '1' : selectedAdvisorClass.collegeClass.includes('II Year') ? '3' : selectedAdvisorClass.collegeClass.includes('III Year') ? '5' : '7')); // Rough approximation, ideally we map correctly or show all internal marks available
+
+      return (
+        <div className="space-y-6 animate-fade-in-up">
+          <div className="flex items-center gap-4 border-b pb-4">
+            <button onClick={() => setSelectedAdvisorClass(null)} className="p-2 hover:bg-gray-100 rounded-full transition"><ChevronLeft size={20} /></button>
+            <h2 className="text-2xl font-bold text-gray-900">Internal Marks: My Class ({selectedAdvisorClass.collegeClass} - {selectedAdvisorClass.section})</h2>
+          </div>
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <table className="w-full text-left">
+              <thead className="bg-gray-50 border-b">
+                <tr>
+                  <th className="p-4 font-semibold text-gray-600">Roll number</th>
+                  <th className="p-4 font-semibold text-gray-600">Name</th>
+                  <th className="p-4 font-semibold text-gray-600">All Marks</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {classStudents.map(student => {
+                  const studentMarks = internalMarks.filter(m => m.student_id === student.rollNo);
+                  return (
+                    <tr key={student.id} className="hover:bg-gray-50 transition">
+                      <td className="p-4 text-gray-900 font-medium align-top">{student.rollNo}</td>
+                      <td className="p-4 text-gray-600 align-top">{student.name}</td>
+                      <td className="p-4">
+                        <div className="flex flex-wrap gap-2">
+                           {studentMarks.length > 0 ? studentMarks.map(m => (
+                             <span key={m.id} className="text-xs bg-indigo-50 text-indigo-700 px-2 py-1 rounded border border-indigo-100">
+                               {m.subject}: <strong>{m.mark}/{m.max_mark}</strong>
+                             </span>
+                           )) : <span className="text-xs text-gray-400">No marks entered yet</span>}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {classStudents.length === 0 && <tr><td colSpan={3} className="p-4 text-center text-gray-500">No students found in this class.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    const classStudents = students.filter(s => s.department === selectedMapping.department && s.collegeClass === selectedMapping.collegeClass && s.section === selectedMapping.section);
+    const subject = subjects.find(s => s.id === selectedMapping.subjectId);
+
+    const handleUpdateMark = async (studentId: string, markStr: string) => {
+      const mark = parseFloat(markStr);
+      if (isNaN(mark) || mark < 0 || mark > 100) return;
+      try {
+        await upsertInternalMark(studentId, selectedMapping.subjectId, user.id, mark);
+        const newMarks = await fetchAllInternalMarks();
+        setInternalMarks(newMarks);
+        showSuccess("Internal mark saved successfully!");
+      } catch (err: any) {
+        showError(err.message || "Failed to save internal mark");
+      }
+    };
+
+    return (
+      <div className="space-y-6 animate-fade-in-up">
+        <div className="flex items-center gap-4 border-b pb-4">
+          <button onClick={() => setSelectedMapping(null)} className="p-2 hover:bg-gray-100 rounded-full transition"><ChevronLeft size={20} /></button>
+          <h2 className="text-2xl font-bold text-gray-900">Internal Marks: {subject?.name} ({selectedMapping.collegeClass} - {selectedMapping.section})</h2>
+        </div>
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          <table className="w-full text-left">
+            <thead className="bg-gray-50 border-b">
+              <tr>
+                <th className="p-4 font-semibold text-gray-600">Roll number</th>
+                <th className="p-4 font-semibold text-gray-600">Name</th>
+                <th className="p-4 font-semibold text-gray-600">Mark (out of 100)</th>
+                <th className="p-4 font-semibold text-gray-600">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {classStudents.map(student => {
+                const currentMarkObj = internalMarks.find(m => m.student_id === student.rollNo && m.subject_id === selectedMapping.subjectId);
+                const currentMark = currentMarkObj ? currentMarkObj.mark : '';
+                return (
+                  <tr key={student.id} className="hover:bg-gray-50 transition">
+                    <td className="p-4 text-gray-900 font-medium">{student.rollNo}</td>
+                    <td className="p-4 text-gray-600">{student.name}</td>
+                    <td className="p-4">
+                      <input 
+                        type="number" 
+                        min="0" max="100" 
+                        defaultValue={currentMark}
+                        onBlur={(e) => {
+                          if (e.target.value !== '' && Number(e.target.value) !== currentMark) {
+                             handleUpdateMark(student.rollNo, e.target.value);
+                          }
+                        }}
+                        className="w-24 border rounded p-1"
+                        placeholder="--"
+                      />
+                    </td>
+                    <td className="p-4">
+                      <span className="text-xs text-gray-400 italic">Auto-saves on blur</span>
+                    </td>
+                  </tr>
+                );
+              })}
+              {classStudents.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-gray-500">No students found in this class.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+  return null;
+};
+
+
   const renderNoDues = () => {
     if (user.role === UserRole.FACULTY) {
       const myMappings = facultyMappings.filter(m => m.facultyId === user.id);
@@ -2125,6 +2294,7 @@ const FacultyDashboard = ({
     if (view === 'subjects') return renderSubjectManagement();
     if (view === 'mappings') return renderFacultyMapping();
     if (view === 'class_advisors') return renderClassAdvisors();
+    if (view === 'internal_marks') return renderInternalMarks();
     if (view === 'no_dues') return renderNoDues();
     if (view === 'hall_tickets') return renderHallTickets();
     if (view === 'warden_hostel') return renderWardenHostel();
@@ -2499,12 +2669,8 @@ const FacultyDashboard = ({
                       {analyzing ? 'Analyzing...' : 'Refresh Analysis'}
                     </button>
                   </div>
-                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                     <div className="text-center p-4 bg-blue-50 rounded-xl">
-                        <div className="text-3xl font-bold text-blue-600">{selectedStudent.performanceScore}%</div>
-                        <div className="text-xs text-blue-400 uppercase font-bold">Performance Score</div>
-                     </div>
-                     <div className="text-center p-4 bg-green-50 rounded-xl">
+                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                       <div className="text-center p-4 bg-green-50 rounded-xl">
                         <div className="text-3xl font-bold text-green-600">{selectedStudent.attendance ?? 100}%</div>
                         <div className="text-xs text-green-400 uppercase font-bold">Attendance</div>
                      </div>
@@ -2923,6 +3089,14 @@ const FacultyDashboard = ({
                <CheckCircle size={16} className="inline mr-2"/> Attendance
              </button>
            )}
+           {user.role === UserRole.FACULTY && (user as Faculty).facultyRole !== FacultyRole.WARDEN && (user as Faculty).facultyRole !== FacultyRole.OFFICE && (
+              <button 
+                onClick={() => setView('internal_marks')} 
+                className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'internal_marks' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
+              >
+                <BookOpen size={16} className="inline mr-2"/> Internal Marks
+              </button>
+            )}
              <button 
                onClick={() => setView('requests')} 
                className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'requests' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
@@ -3248,14 +3422,15 @@ const StudentProfile = ({ user, setUser, setStudents, showSuccess, showError, up
 // 4. Student Dashboard
 const StudentDashboard = ({ 
     user, submissions, facultyList, departments, gatePassRequests, onUpload, onSendMessage, onSendGatePassRequest,
-    studentSubjects, hallTicketRequests, setHallTicketRequests, showSuccess, showError,
+    studentSubjects, hallTicketRequests, setHallTicketRequests, internalMarks, subjects, showSuccess, showError,
     setUser, setStudents, myAttendanceHistory
   }: { 
     user: Student, submissions: Submission[], facultyList: Faculty[], departments: DepartmentData[], gatePassRequests: GatePassRequest[],
     onUpload: (sub: Submission) => void, onSendMessage: (toId: string, content: string) => void,
     onSendGatePassRequest: (req: GatePassRequest) => void,
     studentSubjects: StudentSubject[], hallTicketRequests: HallTicketRequest[], setHallTicketRequests: React.Dispatch<React.SetStateAction<HallTicketRequest[]>>,
-    showSuccess: (msg: string) => void, showError: (msg: string) => void,
+      internalMarks: InternalMark[], subjects: Subject[],
+      showSuccess: (msg: string) => void, showError: (msg: string) => void,
     setUser: any, setStudents: any, myAttendanceHistory: AttendanceRecord[]
   }) => {
   
@@ -3565,15 +3740,7 @@ const StudentDashboard = ({
                    <span className="font-bold text-green-600 text-sm">{user.attendance ?? 100}%</span>
                  </div>
                </div>
-               <div className="flex justify-between items-center">
-                 <span className="text-gray-500 text-sm font-medium">Performance</span>
-                 <div className="flex items-center gap-2">
-                   <div className="w-24 bg-gray-200 rounded-full h-2">
-                     <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${user.performanceScore}%` }}></div>
-                   </div>
-                   <span className="font-bold text-blue-600 text-sm">{user.performanceScore}/100</span>
-                 </div>
-               </div>
+               
                <div className="flex justify-between items-center">
                  <span className="text-gray-500 text-sm font-medium">AI Score</span>
                  <div className="flex items-center gap-2">
@@ -3603,14 +3770,14 @@ const StudentDashboard = ({
                <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-indigo-500">
                   <h3 className="font-bold text-lg mb-4 flex items-center gap-2 text-indigo-900"><Activity size={18}/> Internal Assessment</h3>
                   <div className="space-y-4">
-                     {user.internalMarks?.map((m, i) => (
+                     {(internalMarks.filter(m => m.student_id === user.rollNo).map(m => { const sub = subjects.find(s => s.id === m.subject_id); return { ...m, subjectName: sub?.name || m.subject_id }; }).sort((a,b) => (a as any).subjectName.localeCompare((b as any).subjectName)) || []).map((m, i) => (
                        <div key={i} className="space-y-1">
                           <div className="flex justify-between text-sm">
-                            <span className="font-medium text-gray-700">{m.subject}</span>
-                            <span className="font-bold text-indigo-600">{m.marks}/{m.total}</span>
+                            <span className="font-medium text-gray-700">{(m as any).subjectName}</span>
+                            <span className="font-bold text-indigo-600">{m.mark}/{m.max_mark}</span>
                           </div>
                           <div className="w-full bg-gray-100 rounded-full h-2.5">
-                             <div className="bg-indigo-600 h-2.5 rounded-full transition-all duration-500" style={{ width: `${(m.marks/m.total)*100}%` }}></div>
+                             <div className="bg-indigo-600 h-2.5 rounded-full transition-all duration-500" style={{ width: `${(m.mark/m.max_mark)*100}%` }}></div>
                           </div>
                        </div>
                      ))}
@@ -4182,7 +4349,7 @@ export const TimetableEditor = ({ user, showSuccess, showError, departments, sub
 
 
 
-export const StatusViewer = ({ user, facultyList, departments }: any) => {
+export const StatusViewer = ({ user, facultyList, departments, subjects }: any) => {
   const [timetables, setTimetables] = useState<TimetableDBEntry[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFacultyForModal, setSelectedFacultyForModal] = useState<any | null>(null);
@@ -4373,8 +4540,9 @@ export default function App() {
     subjects, setSubjects,
     facultyMappings, setFacultyMappings,
     classAdvisors, setClassAdvisors,
-    transactions, setTransactions
-  } = useAppData();
+      transactions, setTransactions,
+      internalMarks, setInternalMarks
+    } = useAppData();
 
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -4506,6 +4674,8 @@ export default function App() {
             setClassAdvisors={setClassAdvisors}
             transactions={transactions}
             setTransactions={setTransactions}
+            internalMarks={internalMarks}
+            setInternalMarks={setInternalMarks}
             showSuccess={showSuccess}
             showError={showError}
           />
@@ -4522,6 +4692,8 @@ export default function App() {
             studentSubjects={studentSubjects}
             hallTicketRequests={hallTicketRequests}
             setHallTicketRequests={setHallTicketRequests}
+            internalMarks={internalMarks}
+            subjects={subjects}
             showSuccess={showSuccess}
             showError={showError}
             setUser={setUser}

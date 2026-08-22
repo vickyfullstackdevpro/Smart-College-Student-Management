@@ -172,9 +172,15 @@ export interface ResultCopy {
 }
 
 export interface InternalMark {
-  subject: string;
-  marks: number;
-  total: number;
+  id?: string;
+  student_id: string;
+  subject_id: string;
+  faculty_id?: string | null;
+  mark: number;
+  max_mark: number;
+  created_at?: string;
+  updated_at?: string;
+  subject?: string; // We'll attach this on the frontend
 }
 
 export interface AttendanceRecord {
@@ -246,7 +252,6 @@ export interface Student extends User {
   permanentAddress?: string;
   currentAddress?: string;
   admissionDate?: string;
-  performanceScore: number; // Mock score 0-100
   attendance: number; // Mock %
   bio?: string;
   fees?: FeeDetail[];
@@ -320,7 +325,6 @@ export interface Transaction {
   type: 'Credit' | 'Debit';
 }
 
-// Gemini Types
 export interface LiveConfig {
   voiceName?: string;
 }
