@@ -15,7 +15,7 @@ try {
   // Ignore
 }
 import { User, Faculty, Student, Principal, UserRole, FacultyRole, Department, Section, Submission, Message, PendingRequest, ClassAdvisorMapping, Subject, FacultyClassMapping, NoDueStatus, PaperType, StudentSubject, HallTicketRequest , DepartmentData, TimetableDBEntry, AttendanceRecord, InternalMark } from './types';
-import { LogIn, UserPlus, Users, FileText, Activity, Upload, LogOut, CheckCircle, AlertCircle, Plus, MessageSquare, Trash2, Phone, Mail, ArrowLeft, X, Check, XCircle, Folder, Link as LinkIcon, Edit3, User as UserIcon, Settings, BookOpen, MapPin, Eye, EyeOff, Bot, Send, UserCheck, ShieldCheck, FileCheck, Ticket, ChevronLeft, Calendar, Clock, Save, Search } from 'lucide-react';
+import { LogIn, UserPlus, Users, FileText, Activity, Upload, LogOut, CheckCircle, AlertCircle, Plus, MessageSquare, Trash2, Phone, Mail, ArrowLeft, X, Check, XCircle, Folder, Link as LinkIcon, Edit3, User as UserIcon, Settings, BookOpen, MapPin, Eye, EyeOff, Bot, Send, UserCheck, ShieldCheck, FileCheck, Ticket, ChevronLeft, Calendar, Clock, Save, Search, Menu } from 'lucide-react';
 import Markdown from 'react-markdown';
 import { queryDatabase, analyzeStudentData, analyzeFacultyData } from './services/gemini';
 import { motion, AnimatePresence } from 'motion/react';
@@ -32,7 +32,7 @@ const DeleteConfirmationModal = ({ isOpen, onClose, onConfirm, title, message }:
   if (!isOpen) return null;
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full animate-fade-in-up">
+      <div className="bg-white rounded-xl shadow-2xl p-3 md:p-6 max-w-sm w-full animate-fade-in-up">
         <div className="flex flex-col items-center text-center">
           <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mb-4 text-red-600">
             <Trash2 size={24} />
@@ -153,14 +153,14 @@ const Login = ({ onLogin, facultyList, studentList, principal, onRequestSignup, 
         animate={{ opacity: 1, y: 0 }}
         className="bg-white rounded-3xl shadow-float w-full max-w-md overflow-hidden border border-slate-100"
       >
-        <div className="bg-primary-600 p-8 text-center relative overflow-hidden">
+        <div className="bg-primary-600 p-5 md:p-8 text-center relative overflow-hidden">
           <div className="absolute -right-10 -top-10 w-32 h-32 bg-primary-500 rounded-full blur-3xl opacity-50"></div>
           <div className="absolute -left-10 -bottom-10 w-32 h-32 bg-primary-700 rounded-full blur-3xl opacity-50"></div>
           <h1 className="text-3xl font-bold text-white relative z-10 tracking-tight">Mahendra Analytics</h1>
           <p className="text-primary-100 mt-2 font-medium relative z-10">Student Management Portal</p>
         </div>
         
-        <div className="p-8">
+        <div className="p-5 md:p-8">
           {/* Sign In / Sign Up Toggle */}
           <div className="flex justify-center mb-8 border-b border-slate-200">
              <button onClick={() => { setIsSignUp(false); setError(''); setSuccessMsg(''); }} className={`pb-3 px-6 font-semibold transition-all ${!isSignUp ? 'text-primary-600 border-b-2 border-primary-600' : 'text-slate-400 hover:text-slate-600'}`}>Sign In</button>
@@ -459,7 +459,8 @@ const FacultyDashboard = ({
   }) => {
   
   const [view, setView] = useState<'profile' | 'home' | 'manage' | 'attendance' | 'faculty_list' | 'students' | 'subjects' | 'mappings' | 'class_advisors' | 'requests' | 'ai_chat' | 'no_dues' | 'hall_tickets' | 'warden_hostel' | 'office_mgmt' | 'timetable' | 'status' | 'internal_marks'>('home');
-    const [requestTab, setRequestTab] = useState<'MY_REQUESTS' | 'STUDENT_REQUESTS' | 'FACULTIES_REQUESTS'>('STUDENT_REQUESTS');
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [requestTab, setRequestTab] = useState<'MY_REQUESTS' | 'STUDENT_REQUESTS' | 'FACULTIES_REQUESTS'>('STUDENT_REQUESTS');
 
   const [selectedDept, setSelectedDept] = useState<Department | null>(null);
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
@@ -1016,8 +1017,8 @@ const FacultyDashboard = ({
   const renderProfile = () => {
     if (user.role === UserRole.PRINCIPAL) {
       return (
-        <div className="bg-white rounded-xl shadow p-8 text-center animate-fade-in">
-          <div className="w-24 h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-3xl mx-auto mb-4">
+        <div className="bg-white rounded-xl shadow p-5 md:p-8 text-center animate-fade-in">
+          <div className="w-16 h-16 md:w-24 md:h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-2xl md:text-3xl mx-auto mb-4">
             {user.name.charAt(0)}
           </div>
           <h2 className="text-2xl font-bold text-gray-800">{user.name}</h2>
@@ -1036,7 +1037,7 @@ const FacultyDashboard = ({
     const currentDept = user.role === UserRole.FACULTY ? (user as Faculty).department : selectedDept;
     if (!currentDept || !selectedYear || !selectedSection) {
       return (
-        <div className="bg-white rounded-xl shadow p-8 text-center animate-fade-in">
+        <div className="bg-white rounded-xl shadow p-5 md:p-8 text-center animate-fade-in">
           <Activity size={48} className="mx-auto text-indigo-200 mb-4" />
           <h3 className="text-xl font-bold text-gray-800 mb-2">Select a Class to Take Attendance</h3>
           <p className="text-gray-500 mb-6">Please go to the Students tab and select a specific department, year, and section first.</p>
@@ -1048,7 +1049,7 @@ const FacultyDashboard = ({
     const sectionStudents = students.filter(s => s.department === currentDept && s.collegeClass === selectedYear && s.section === selectedSection);
 
     return (
-      <div className="bg-white rounded-xl shadow p-6 animate-fade-in">
+      <div className="bg-white rounded-xl shadow p-3 md:p-6 animate-fade-in">
         <div className="flex justify-between items-center mb-6">
           <div>
             <h2 className="text-2xl font-bold text-gray-800">Take Attendance</h2>
@@ -1133,7 +1134,7 @@ const FacultyDashboard = ({
 
     return (
       <div className="space-y-8 animate-fade-in">
-        <div className="bg-white rounded-xl shadow p-6">
+        <div className="bg-white rounded-xl shadow p-3 md:p-6">
           <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-indigo-900">
             <BookOpen size={24} /> {editingSubject ? 'Edit Subject' : 'Add New Subject'}
           </h3>
@@ -1164,7 +1165,7 @@ const FacultyDashboard = ({
         </div>
 
         <div className="bg-white rounded-xl shadow overflow-hidden">
-          <div className="p-6 border-b bg-gray-50">
+          <div className="p-3 md:p-6 border-b bg-gray-50">
             <h3 className="font-bold text-gray-800">Department Subjects ({dept})</h3>
           </div>
           <div className="overflow-x-auto">
@@ -1179,7 +1180,7 @@ const FacultyDashboard = ({
               </thead>
               <tbody>
                 {deptSubjects.length === 0 && (
-                  <tr><td colSpan={4} className="p-8 text-center text-gray-400">No subjects defined yet.</td></tr>
+                  <tr><td colSpan={4} className="p-5 md:p-8 text-center text-gray-400">No subjects defined yet.</td></tr>
                 )}
                 {deptSubjects.map(s => (
                   <tr key={s.id} className="border-b hover:bg-gray-50 transition">
@@ -1252,7 +1253,7 @@ const FacultyDashboard = ({
 
     return (
       <div className="space-y-8 animate-fade-in">
-        <div className="bg-white rounded-xl shadow p-6">
+        <div className="bg-white rounded-xl shadow p-3 md:p-6">
           <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-indigo-900">
             <Users size={24} /> {editingAdvisor ? 'Edit Class Advisor' : 'Assign Class Advisor'}
           </h3>
@@ -1288,7 +1289,7 @@ const FacultyDashboard = ({
         </div>
 
         <div className="bg-white rounded-xl shadow overflow-hidden">
-          <div className="p-6 border-b bg-gray-50">
+          <div className="p-3 md:p-6 border-b bg-gray-50">
             <h3 className="font-bold text-gray-800">Class Advisors ({dept})</h3>
           </div>
           <div className="overflow-x-auto">
@@ -1302,7 +1303,7 @@ const FacultyDashboard = ({
               </thead>
               <tbody>
                 {deptAdvisors.length === 0 && (
-                  <tr><td colSpan={3} className="p-8 text-center text-gray-400">No class advisors assigned yet.</td></tr>
+                  <tr><td colSpan={3} className="p-5 md:p-8 text-center text-gray-400">No class advisors assigned yet.</td></tr>
                 )}
                 {deptAdvisors.map(a => {
                   const faculty = facultyList.find(f => f.id === a.facultyId);
@@ -1344,7 +1345,7 @@ const FacultyDashboard = ({
 
     return (
       <div className="space-y-8 animate-fade-in">
-        <div className="bg-white rounded-xl shadow p-6">
+        <div className="bg-white rounded-xl shadow p-3 md:p-6">
           <h3 className="text-xl font-bold mb-6 flex items-center gap-2 text-indigo-900">
             <MapPin size={24} /> {editingMapping ? 'Edit Mapping' : 'Map Faculty to Class'}
           </h3>
@@ -1387,7 +1388,7 @@ const FacultyDashboard = ({
         </div>
 
         <div className="bg-white rounded-xl shadow overflow-hidden">
-          <div className="p-6 border-b bg-gray-50">
+          <div className="p-3 md:p-6 border-b bg-gray-50">
             <h3 className="font-bold text-gray-800">Class Mappings ({dept})</h3>
           </div>
           <div className="overflow-x-auto">
@@ -1402,7 +1403,7 @@ const FacultyDashboard = ({
               </thead>
               <tbody>
                 {deptMappings.length === 0 && (
-                  <tr><td colSpan={4} className="p-8 text-center text-gray-400">No mappings created yet.</td></tr>
+                  <tr><td colSpan={4} className="p-5 md:p-8 text-center text-gray-400">No mappings created yet.</td></tr>
                 )}
                 {deptMappings.map(m => {
                   const faculty = facultyList.find(f => f.id === m.facultyId);
@@ -1570,7 +1571,7 @@ const FacultyDashboard = ({
           )}
         </div>
 
-        <div className="bg-white rounded-xl shadow overflow-hidden">
+        <div className="bg-white rounded-xl shadow overflow-hidden overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500">
@@ -1655,7 +1656,7 @@ const FacultyDashboard = ({
               </tbody>
           </table>
           {activeList.length === 0 && (
-            <div className="p-8 text-center text-gray-400">
+            <div className="p-5 md:p-8 text-center text-gray-400">
               No requests in this section.
             </div>
           )}
@@ -1705,7 +1706,7 @@ const FacultyDashboard = ({
           {myAdvisingClass && (
             <div className="mb-8">
               <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2"><Users size={20} className="text-indigo-600"/> My Class (Class Advisor)</h3>
-              <div className="bg-white p-6 rounded-xl shadow-sm border border-indigo-100 hover:shadow-md transition cursor-pointer" onClick={() => setSelectedAdvisorClass(myAdvisingClass)}>
+              <div className="bg-white p-3 md:p-6 rounded-xl shadow-sm border border-indigo-100 hover:shadow-md transition cursor-pointer" onClick={() => setSelectedAdvisorClass(myAdvisingClass)}>
                 <h3 className="text-lg font-bold text-indigo-900 mb-2">Class Advisor View</h3>
                 <p className="text-sm text-gray-500 mb-1">{myAdvisingClass.collegeClass} - Section {myAdvisingClass.section}</p>
                 <p className="text-sm text-gray-500">{myAdvisingClass.department}</p>
@@ -1715,11 +1716,11 @@ const FacultyDashboard = ({
 
           <div>
             <h3 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2"><BookOpen size={20} className="text-indigo-600"/> Assigned Classes (Subject Faculty)</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:p-6">
               {myMappings.map(mapping => {
                 const subject = subjects.find(s => s.id === mapping.subjectId);
                 return (
-                  <div key={mapping.id} onClick={() => setSelectedMapping(mapping)} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition cursor-pointer">
+                  <div key={mapping.id} onClick={() => setSelectedMapping(mapping)} className="bg-white p-3 md:p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition cursor-pointer">
                     <h3 className="text-lg font-bold text-indigo-900 mb-2">{subject?.name}</h3>
                     <p className="text-sm text-gray-500 mb-1">{mapping.collegeClass} - Section {mapping.section}</p>
                     <p className="text-sm text-gray-500">{mapping.department}</p>
@@ -1745,7 +1746,7 @@ const FacultyDashboard = ({
             <button onClick={() => setSelectedAdvisorClass(null)} className="p-2 hover:bg-gray-100 rounded-full transition"><ChevronLeft size={20} /></button>
             <h2 className="text-2xl font-bold text-gray-900">Internal Marks: My Class ({selectedAdvisorClass.collegeClass} - {selectedAdvisorClass.section})</h2>
           </div>
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden overflow-x-auto">
             <table className="w-full text-left">
               <thead className="bg-gray-50 border-b">
                 <tr>
@@ -1803,7 +1804,7 @@ const FacultyDashboard = ({
           <button onClick={() => setSelectedMapping(null)} className="p-2 hover:bg-gray-100 rounded-full transition"><ChevronLeft size={20} /></button>
           <h2 className="text-2xl font-bold text-gray-900">Internal Marks: {subject?.name} ({selectedMapping.collegeClass} - {selectedMapping.section})</h2>
         </div>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden overflow-x-auto">
           <table className="w-full text-left">
             <thead className="bg-gray-50 border-b">
               <tr>
@@ -1860,11 +1861,11 @@ const FacultyDashboard = ({
         return (
           <div className="space-y-6 animate-fade-in-up">
             <h2 className="text-2xl font-bold text-gray-900 border-b pb-4">My Assigned Classes (No Dues Clearance)</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:p-6">
               {myMappings.map(mapping => {
                 const subject = subjects.find(s => s.id === mapping.subjectId);
                 return (
-                  <div key={mapping.id} onClick={() => setSelectedMapping(mapping)} className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition cursor-pointer">
+                  <div key={mapping.id} onClick={() => setSelectedMapping(mapping)} className="bg-white p-3 md:p-6 rounded-xl shadow-sm border border-gray-100 hover:shadow-md transition cursor-pointer">
                     <h3 className="text-lg font-bold text-indigo-900 mb-2">{subject?.name}</h3>
                     <p className="text-sm text-gray-500 mb-1">{mapping.collegeClass} - Section {mapping.section}</p>
                     <p className="text-sm text-gray-500">{mapping.department}</p>
@@ -1886,7 +1887,7 @@ const FacultyDashboard = ({
             <button onClick={() => setSelectedMapping(null)} className="p-2 hover:bg-gray-100 rounded-full transition"><ChevronLeft size={20} /></button>
             <h2 className="text-2xl font-bold text-gray-900">No Dues Clearance: {subject?.name} ({selectedMapping.collegeClass} - {selectedMapping.section})</h2>
           </div>
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden overflow-x-auto">
             <table className="w-full text-left">
               <thead className="bg-gray-50 border-b">
                 <tr>
@@ -1945,7 +1946,7 @@ const FacultyDashboard = ({
       return (
         <div className="space-y-6 animate-fade-in-up">
           <h2 className="text-2xl font-bold text-gray-900 border-b pb-4">Hall Ticket Requests</h2>
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden overflow-x-auto">
             <table className="w-full text-left">
               <thead className="bg-gray-50 border-b">
                 <tr>
@@ -2103,7 +2104,7 @@ const FacultyDashboard = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 md:p-8">
           <div className="lg:col-span-2 space-y-6">
             <h3 className="text-xl font-bold text-gray-800">Student Fee Records</h3>
             {officeSearch.trim() !== '' ? (
@@ -2143,7 +2144,7 @@ const FacultyDashboard = ({
                   </div>
                 ))}
                 {filteredStudents.length === 0 && (
-                  <div className="p-8 text-center text-gray-400 italic">
+                  <div className="p-5 md:p-8 text-center text-gray-400 italic">
                     No students found matching "{officeSearch}".
                   </div>
                 )}
@@ -2238,7 +2239,7 @@ const FacultyDashboard = ({
                   </div>
                 ))}
                 {transactions.length === 0 && (
-                  <div className="p-8 text-center text-gray-400 italic">
+                  <div className="p-5 md:p-8 text-center text-gray-400 italic">
                     No transactions recorded yet.
                   </div>
                 )}
@@ -2250,7 +2251,7 @@ const FacultyDashboard = ({
         {/* Fee Edit Modal */}
         {editingFees && (
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full">
+            <div className="bg-white rounded-xl shadow-2xl p-3 md:p-6 max-w-sm w-full">
               <h3 className="text-lg font-bold text-gray-900 mb-4">Edit Fee: {editingFees.description}</h3>
               <div className="space-y-4">
                 <div>
@@ -2309,14 +2310,14 @@ const FacultyDashboard = ({
             <button onClick={() => { setSelectedFaculty(null); setAiAnalysis(null); }} className="mb-4 flex items-center gap-2 text-gray-600 hover:text-gray-900">
               <ArrowLeft size={20} /> Back to Faculty Directory
             </button>
-            <div className="bg-white rounded-xl shadow-lg p-8">
-              <div className="flex justify-between items-start mb-8">
-                <div className="flex items-center gap-6">
-                  <div className="w-24 h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-3xl">
+            <div className="bg-white rounded-xl shadow-lg p-5 md:p-8">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+                <div className="flex items-center gap-3 md:p-6 w-full sm:w-auto">
+                  <div className="w-16 h-16 md:w-24 md:h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-2xl md:text-3xl">
                     {selectedFaculty.name.charAt(0)}
                   </div>
                   <div>
-                    <h2 className="text-3xl font-bold text-gray-800">{selectedFaculty.name}</h2>
+                    <h2 className="text-2xl md:text-3xl font-bold text-gray-800">{selectedFaculty.name}</h2>
                     <p className="text-indigo-600 font-medium text-lg">
                       {selectedFaculty.facultyRole} 
                       {selectedFaculty.facultyRole !== FacultyRole.WARDEN && selectedFaculty.facultyRole !== FacultyRole.OFFICE ? ` - ${selectedFaculty.department}` : ''}
@@ -2334,7 +2335,7 @@ const FacultyDashboard = ({
               </div>
 
               {aiAnalysis && (
-                <div className="mb-8 space-y-4 bg-gray-50 p-6 rounded-xl border border-purple-100 animate-fade-in-up">
+                <div className="mb-8 space-y-4 bg-gray-50 p-3 md:p-6 rounded-xl border border-purple-100 animate-fade-in-up">
                   <div className="flex items-center gap-2 text-purple-700 font-bold mb-2">
                     <Bot size={20} /> AI Faculty Analysis
                   </div>
@@ -2363,7 +2364,7 @@ const FacultyDashboard = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:p-8">
                 <div className="space-y-4">
                   <h3 className="text-lg font-bold text-gray-800 border-b pb-2">Contact Information</h3>
                   <div className="flex items-center gap-3 text-gray-700">
@@ -2379,7 +2380,7 @@ const FacultyDashboard = ({
                   <p className="text-gray-600"><span className="font-bold">Academic Details:</span> {selectedFaculty.academicDetails || 'No academic details available.'}</p>
                 </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:p-8 mt-8">
                 <div>
                   <h3 className="text-lg font-bold text-gray-800 mb-4 border-b pb-2">AI Score</h3>
                   <div className="flex items-center gap-4">
@@ -2429,7 +2430,7 @@ const FacultyDashboard = ({
       });
 
       return (
-        <div className="bg-white rounded-xl shadow p-6 animate-fade-in">
+        <div className="bg-white rounded-xl shadow p-3 md:p-6 animate-fade-in">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-2xl font-bold text-indigo-900">Faculty Directory</h2>
             <input 
@@ -2449,9 +2450,9 @@ const FacultyDashboard = ({
                   <div className={`w-2 h-6 rounded-full ${dept === myDept ? 'bg-indigo-600' : 'bg-blue-400'}`}></div>
                   {dept} Department {dept === myDept && <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-1 rounded ml-2">My Department</span>}
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 md:p-6">
                   {groupedFaculties[dept].map((f: any) => (
-                    <div key={f.id} onClick={() => { setSelectedFaculty(f); setAiAnalysis(null); }} className="p-6 bg-gray-50 rounded-xl border hover:shadow-lg transition cursor-pointer group flex flex-col h-full">
+                    <div key={f.id} onClick={() => { setSelectedFaculty(f); setAiAnalysis(null); }} className="p-3 md:p-6 bg-gray-50 rounded-xl border hover:shadow-lg transition cursor-pointer group flex flex-col h-full">
                       <div className="flex items-center gap-4 mb-4">
                         <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold group-hover:bg-indigo-600 group-hover:text-white transition">
                           {f.name.charAt(0)}
@@ -2479,14 +2480,14 @@ const FacultyDashboard = ({
       const facultyUser = user as Faculty;
       return (
         <div className="space-y-6 animate-fade-in">
-          <div className="bg-white rounded-xl shadow p-8">
-            <div className="flex justify-between items-start mb-8">
-              <div className="flex items-center gap-6">
-                <div className="w-24 h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-3xl">
+          <div className="bg-white rounded-xl shadow p-5 md:p-8">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+              <div className="flex items-center gap-3 md:p-6 w-full sm:w-auto">
+                <div className="w-16 h-16 md:w-24 md:h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-2xl md:text-3xl">
                   {facultyUser.name.charAt(0)}
                 </div>
                 <div>
-                  <h2 className="text-2xl font-bold text-gray-800">{facultyUser.name}</h2>
+                  <h2 className="text-2xl md:text-3xl font-bold text-gray-800">{facultyUser.name}</h2>
                   <p className="text-indigo-600 font-medium">
                     {facultyUser.facultyRole} 
                     {facultyUser.facultyRole !== FacultyRole.WARDEN && facultyUser.facultyRole !== FacultyRole.OFFICE ? ` - ${facultyUser.department}` : ''}
@@ -2504,7 +2505,7 @@ const FacultyDashboard = ({
             </div>
 
             {aiAnalysis && (
-              <div className="mb-8 space-y-4 bg-gray-50 p-6 rounded-xl border border-purple-100 animate-fade-in-up">
+              <div className="mb-8 space-y-4 bg-gray-50 p-3 md:p-6 rounded-xl border border-purple-100 animate-fade-in-up">
                 <div className="flex items-center gap-2 text-purple-700 font-bold mb-2">
                   <Bot size={20} /> Professional AI Analysis
                 </div>
@@ -2533,7 +2534,7 @@ const FacultyDashboard = ({
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:p-8">
               <div>
                 <h3 className="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Bio</h3>
                 <p className="text-gray-600 whitespace-pre-wrap">{bio || 'No bio provided.'}</p>
@@ -2543,7 +2544,7 @@ const FacultyDashboard = ({
                 <p className="text-gray-600 whitespace-pre-wrap">{academicDetails || 'No academic details provided.'}</p>
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:p-8 mt-8">
               <div>
                 <h3 className="text-lg font-bold text-gray-800 mb-4 border-b pb-2">AI Score</h3>
                 <div className="flex items-center gap-4">
@@ -2565,22 +2566,22 @@ const FacultyDashboard = ({
             </div>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:p-6">
             <div 
-              className="bg-white p-6 rounded-xl shadow border-l-4 border-blue-500 cursor-pointer hover:shadow-lg transition"
+              className="bg-white p-3 md:p-6 rounded-xl shadow border-l-4 border-blue-500 cursor-pointer hover:shadow-lg transition"
               onClick={() => setView('students')}
             >
               <h4 className="text-gray-500 text-sm font-bold uppercase">Total Students</h4>
               <p className="text-3xl font-bold text-gray-800">{user.role === UserRole.PRINCIPAL ? students.length : students.filter(s => s.department === facultyUser.department).length}</p>
             </div>
             <div 
-              className="bg-white p-6 rounded-xl shadow border-l-4 border-green-500 cursor-pointer hover:shadow-lg transition"
+              className="bg-white p-3 md:p-6 rounded-xl shadow border-l-4 border-green-500 cursor-pointer hover:shadow-lg transition"
               onClick={() => setView('requests')}
             >
               <h4 className="text-gray-500 text-sm font-bold uppercase">Pending Requests</h4>
               <p className="text-3xl font-bold text-gray-800">{user.role === UserRole.PRINCIPAL ? pendingRequests.length : pendingRequests.filter(r => r.department === facultyUser.department).length}</p>
             </div>
-            <div className="bg-white p-6 rounded-xl shadow border-l-4 border-purple-500">
+            <div className="bg-white p-3 md:p-6 rounded-xl shadow border-l-4 border-purple-500">
               <h4 className="text-gray-500 text-sm font-bold uppercase">Department</h4>
               <p className="text-xl font-bold text-gray-800">{user.role === UserRole.PRINCIPAL ? 'ALL DEPARTMENTS' : facultyUser.department}</p>
             </div>
@@ -2601,15 +2602,15 @@ const FacultyDashboard = ({
             <ArrowLeft size={20} /> Back to Section {selectedSection} List
           </button>
           
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 md:p-6">
             <div className="lg:col-span-2 space-y-6">
                {/* Header Card */}
-               <div className="bg-white rounded-xl shadow-lg p-6 relative overflow-hidden">
+               <div className="bg-white rounded-xl shadow-lg p-3 md:p-6 relative overflow-hidden">
                   <div className="absolute top-0 right-0 p-4 opacity-10"><Users size={120} /></div>
                   <div className="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                      <div>
-                       <h2 className="text-3xl font-bold text-gray-800">{selectedStudent.name}</h2>
-                       <p className="text-gray-500 text-lg">{selectedStudent.department} • Section {selectedStudent.section} • {selectedStudent.collegeClass}</p>
+                       <h2 className="text-2xl md:text-3xl font-bold text-gray-800">{selectedStudent.name}</h2>
+                       <p className="text-gray-500 text-sm md:text-lg">{selectedStudent.department} • Section {selectedStudent.section} • {selectedStudent.collegeClass}</p>
                      </div>
                      <div className="flex gap-3">
                        {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD)) && (
@@ -2662,7 +2663,7 @@ const FacultyDashboard = ({
                </div>
 
                {/* Stats & AI */}
-               <div className="bg-white rounded-xl shadow-lg p-6">
+               <div className="bg-white rounded-xl shadow-lg p-3 md:p-6">
                   <div className="flex justify-between items-center mb-6">
                     <h3 className="text-xl font-bold">AI Performance Monitor</h3>
                     <button onClick={() => runAnalysis(selectedStudent)} disabled={analyzing} className="text-sm bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full hover:bg-indigo-200">
@@ -2757,7 +2758,7 @@ const FacultyDashboard = ({
                <h2 className="text-2xl font-bold mb-6 text-indigo-900">{currentDept} - {selectedYear} - Section {selectedSection}</h2>
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {sectionStudents.map(s => (
-                     <div key={s.id} onClick={() => setSelectedStudent(s)} className="bg-white p-6 rounded-xl shadow-md hover:shadow-xl transition cursor-pointer border border-transparent hover:border-indigo-500 group relative">
+                     <div key={s.id} onClick={() => setSelectedStudent(s)} className="bg-white p-3 md:p-6 rounded-xl shadow-md hover:shadow-xl transition cursor-pointer border border-transparent hover:border-indigo-500 group relative">
                         {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD)) && (
                           <button 
                               onClick={(e) => { e.stopPropagation(); initiateDelete(s.id, 'student'); }} 
@@ -2794,12 +2795,12 @@ const FacultyDashboard = ({
           </button>
           <h2 className="text-2xl font-bold mb-6 text-indigo-900">{currentDept} - {selectedYear} Sections</h2>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:p-6">
             {Object.values(Section).map(section => {
                // Count students in this section
                const count = students.filter(s => s.department === currentDept && s.collegeClass === selectedYear && s.section === section).length;
                return (
-                  <div key={section} onClick={() => setSelectedSection(section)} className="bg-white rounded-xl shadow-md p-6 cursor-pointer hover:shadow-lg transition border hover:border-indigo-400 flex flex-col items-center justify-center h-40">
+                  <div key={section} onClick={() => setSelectedSection(section)} className="bg-white rounded-xl shadow-md p-3 md:p-6 cursor-pointer hover:shadow-lg transition border hover:border-indigo-400 flex flex-col items-center justify-center h-40">
                      <Folder size={40} className="text-indigo-200 mb-2"/>
                      <h3 className="font-bold text-xl text-gray-800">Section {section}</h3>
                      <p className="text-gray-500 text-sm mt-1">{count} Students</p>
@@ -2823,12 +2824,12 @@ const FacultyDashboard = ({
           )}
           <h2 className="text-2xl font-bold mb-6 text-indigo-900">{currentDept} Years</h2>
           
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:p-6">
             {years.map(year => {
                // Count students in this year
                const count = students.filter(s => s.department === currentDept && s.collegeClass === year).length;
                return (
-                  <div key={year} onClick={() => { setSelectedYear(year); setSelectedSection(null); }} className="bg-white rounded-xl shadow-md p-6 cursor-pointer hover:shadow-lg transition border hover:border-indigo-400 flex flex-col items-center justify-center h-40">
+                  <div key={year} onClick={() => { setSelectedYear(year); setSelectedSection(null); }} className="bg-white rounded-xl shadow-md p-3 md:p-6 cursor-pointer hover:shadow-lg transition border hover:border-indigo-400 flex flex-col items-center justify-center h-40">
                      <Folder size={40} className="text-indigo-200 mb-2"/>
                      <h3 className="font-bold text-xl text-gray-800">{year}</h3>
                      <p className="text-gray-500 text-sm mt-1">{count} Students</p>
@@ -2844,7 +2845,7 @@ const FacultyDashboard = ({
     return (
       <div className="animate-fade-in space-y-8">
          {/* Faculty Bio Card */}
-         <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-indigo-600 flex flex-col md:flex-row items-center gap-6">
+         <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-indigo-600 flex flex-col md:flex-row items-center gap-3 md:p-6">
             <div className="w-20 h-20 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-2xl shadow-inner">
               {user.name.charAt(0)}
             </div>
@@ -2863,9 +2864,9 @@ const FacultyDashboard = ({
          </div>
 
          <h2 className="text-2xl font-bold mb-6 text-gray-800">Departments</h2>
-         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 md:p-6">
             {departments.map(dept => (
-              <div key={dept.departmentCode} onClick={() => { setSelectedDept(dept.departmentCode); setSelectedYear(null); setSelectedSection(null); }} className="bg-white rounded-xl shadow-md p-8 cursor-pointer hover:-translate-y-1 transition hover:shadow-xl border-t-4 border-indigo-500">
+              <div key={dept.departmentCode} onClick={() => { setSelectedDept(dept.departmentCode); setSelectedYear(null); setSelectedSection(null); }} className="bg-white rounded-xl shadow-md p-5 md:p-8 cursor-pointer hover:-translate-y-1 transition hover:shadow-xl border-t-4 border-indigo-500">
                  <h3 className="text-xl font-bold text-gray-800 mb-2">{dept.departmentName} ({dept.departmentCode})</h3>
                  <p className="text-gray-500 text-sm">{students.filter(s => s.department === dept.departmentCode).length} Students Total</p>
                  <div className="mt-4 flex justify-end">
@@ -2898,10 +2899,10 @@ const FacultyDashboard = ({
     });
 
     return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-fade-in">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 md:p-8 animate-fade-in">
       
       {/* PENDING APPROVALS */}
-      <div className="lg:col-span-2 bg-yellow-50 rounded-xl shadow p-6 border border-yellow-200">
+      <div className="lg:col-span-2 bg-yellow-50 rounded-xl shadow p-3 md:p-6 border border-yellow-200">
          <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-yellow-800"><AlertCircle size={20}/> Pending Sign-Up Requests</h3>
          {visibleRequests.length === 0 && <p className="text-gray-500 text-sm">No pending requests.</p>}
          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2921,7 +2922,7 @@ const FacultyDashboard = ({
       </div>
 
       {/* Manage Students */}
-      <div className="bg-white rounded-xl shadow p-6">
+      <div className="bg-white rounded-xl shadow p-3 md:p-6">
          <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-indigo-900"><UserPlus size={20}/> Add Student</h3>
          <form onSubmit={handleAddStudent} className="space-y-4">
             <input required placeholder="Full Name" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newStudent.name || ''} onChange={e => setNewStudent({...newStudent, name: e.target.value})} />
@@ -2961,9 +2962,9 @@ const FacultyDashboard = ({
 
       {/* Manage Faculty */}
       {canManageFaculty && (
-      <div className="bg-white rounded-xl shadow p-6">
+      <div className="bg-white rounded-xl shadow p-3 md:p-6">
          <h3 className="text-lg font-bold mb-4 flex items-center gap-2 text-indigo-900"><UserPlus size={20}/> Add Faculty</h3>
-         <form onSubmit={handleAddFaculty} className="mb-6 bg-white p-6 rounded-lg border shadow-sm">
+         <form onSubmit={handleAddFaculty} className="mb-6 bg-white p-3 md:p-6 rounded-lg border shadow-sm">
             <h4 className="font-bold text-gray-700 mb-4">Add New Faculty</h4>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
                 <input required placeholder="Faculty Name" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={newFaculty.name} onChange={e => setNewFaculty({...newFaculty, name: e.target.value})} />
@@ -3006,7 +3007,7 @@ const FacultyDashboard = ({
   )};
 
   return (
-    <div className="p-6 max-w-7xl mx-auto pb-24">
+    <div className="p-3 md:p-6 max-w-7xl mx-auto pb-24">
       {/* DELETE MODAL */}
       <DeleteConfirmationModal 
         isOpen={!!itemToDelete} 
@@ -3016,11 +3017,16 @@ const FacultyDashboard = ({
         message={`Are you sure you want to remove this ${itemToDelete?.type}? This action cannot be undone.`}
       />
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-800">Faculty Dashboard</h1>
-          <p className="text-gray-500">Welcome back, {user.name}</p>
+        <div className="flex justify-between items-center w-full sm:w-auto">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Faculty Dashboard</h1>
+            <p className="text-gray-500 text-sm md:text-base">Welcome back, {user.name}</p>
+          </div>
+          <button className="md:hidden p-2 text-gray-600 hover:text-gray-900 bg-white rounded-lg shadow-sm border border-gray-200" onClick={() => setIsMobileDrawerOpen(true)}>
+            <Menu size={24} />
+          </button>
         </div>
-        <div className="flex flex-wrap bg-white rounded-lg p-1 shadow-sm border gap-1 w-full sm:w-auto">
+        <div className="flex flex-wrap bg-white rounded-lg p-1 shadow-sm border gap-1 w-full sm:w-auto hidden md:flex">
            <button 
              onClick={() => setView('profile')} 
              className={`px-4 py-2 rounded-md text-sm font-medium transition flex-1 sm:flex-none ${view === 'profile' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-500 hover:text-gray-900'}`}
@@ -3181,7 +3187,7 @@ const FacultyDashboard = ({
           {/* Faculty Action Modal */}
           {showFacultyActionModal && (
             <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-               <div className="bg-white rounded-xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+               <div className="bg-white rounded-xl p-3 md:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                   <div className="flex justify-between mb-4"><h3 className="font-bold text-lg">New {facultyActionType === 'request' ? 'Request' : 'Submission'}</h3><button onClick={() => setShowFacultyActionModal(false)}><X/></button></div>
                   
                   {facultyActionType === 'request' ? (
@@ -3227,6 +3233,63 @@ const FacultyDashboard = ({
         </>
       )}
 
+      {/* Mobile Drawer (Hamburger Menu) - ROOT LEVEL */}
+      {isMobileDrawerOpen && (
+        <div className="md:hidden">
+          <div className="fixed inset-0 bg-black/50 z-[9998] transition-opacity duration-300" onClick={() => setIsMobileDrawerOpen(false)} />
+          <div className="fixed top-0 left-0 w-64 h-full bg-white z-[9999] shadow-2xl flex flex-col animate-slide-in-right">
+            <div className="p-4 border-b flex justify-between items-center bg-indigo-50">
+               <span className="font-bold text-xl text-indigo-900">Menu</span>
+               <button onClick={() => setIsMobileDrawerOpen(false)} className="p-2 text-gray-600 hover:text-gray-900"><X size={20}/></button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-2 pb-24">
+               <button onClick={() => { setView('profile'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'profile' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><UserIcon size={18} className="mr-3"/> Profile</button>
+               {user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.WARDEN && (
+                 <button onClick={() => { setView('warden_hostel'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'warden_hostel' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Users size={18} className="mr-3"/> Hostel Students</button>
+               )}
+               {user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.OFFICE && (
+                 <button onClick={() => { setView('office_mgmt'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'office_mgmt' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Settings size={18} className="mr-3"/> Office Mgmt</button>
+               )}
+               <button onClick={() => { setView('home'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'home' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Activity size={18} className="mr-3"/> Dashboard</button>
+               {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD)) && (
+                 <button onClick={() => { setView('faculty_list'); setSelectedFaculty(null); setAiAnalysis(null); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'faculty_list' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><FileText size={18} className="mr-3"/> Faculty Directory</button>
+               )}
+               {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole !== FacultyRole.WARDEN && (user as Faculty).facultyRole !== FacultyRole.OFFICE)) && (
+                 <button onClick={() => { setView('students'); setSelectedDept(null); setSelectedYear(null); setSelectedSection(null); setSelectedStudent(null); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'students' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Users size={18} className="mr-3"/> Students</button>
+               )}
+               {user.role === UserRole.FACULTY && (user as Faculty).facultyRole !== FacultyRole.WARDEN && (user as Faculty).facultyRole !== FacultyRole.OFFICE && (
+                 <button onClick={() => { setView('no_dues'); setSelectedMapping(null); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'no_dues' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><FileCheck size={18} className="mr-3"/> No Dues</button>
+               )}
+               {user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD && (
+                 <button onClick={() => { setView('hall_tickets'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'hall_tickets' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Ticket size={18} className="mr-3"/> Hall Tickets</button>
+               )}
+               {user.role === UserRole.FACULTY && (user as Faculty).facultyRole !== FacultyRole.WARDEN && (user as Faculty).facultyRole !== FacultyRole.OFFICE && (
+                 <button onClick={() => { setView('attendance'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'attendance' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><CheckCircle size={18} className="mr-3"/> Attendance</button>
+               )}
+               {user.role === UserRole.FACULTY && (user as Faculty).facultyRole !== FacultyRole.WARDEN && (user as Faculty).facultyRole !== FacultyRole.OFFICE && (
+                 <button onClick={() => { setView('internal_marks'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'internal_marks' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><BookOpen size={18} className="mr-3"/> Internal Marks</button>
+               )}
+               <button onClick={() => { setView('requests'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'requests' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><FileText size={18} className="mr-3"/> Requests</button>
+               {user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD && (
+                 <>
+                   <button onClick={() => { setView('subjects'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'subjects' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><BookOpen size={18} className="mr-3"/> Subjects</button>
+                   <button onClick={() => { setView('mappings'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'mappings' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><MapPin size={18} className="mr-3"/> Mappings</button>
+                   <button onClick={() => { setView('class_advisors'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'class_advisors' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Users size={18} className="mr-3"/> Advisors</button>
+                 </>
+               )}
+               {(user.role === UserRole.PRINCIPAL || (user.role === UserRole.FACULTY && (user as Faculty).facultyRole === FacultyRole.HOD)) && (
+                 <button onClick={() => { setView('manage'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'manage' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Users size={18} className="mr-3"/> Manage</button>
+               )}
+               {user.role !== UserRole.PRINCIPAL && (
+                 <button onClick={() => { setView('timetable'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'timetable' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Calendar size={18} className="mr-3"/> Time Table</button>
+               )}
+               <button onClick={() => { setView('status'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'status' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Eye size={18} className="mr-3"/> Status</button>
+               <button onClick={() => { setView('ai_chat'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'ai_chat' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><MessageSquare size={18} className="mr-3"/> AI Chat</button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };
@@ -3253,7 +3316,7 @@ const FacultyProfile = ({ user, setUser, setFacultyList, showSuccess, showError,
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-8 animate-fade-in">
+    <div className="bg-white rounded-xl shadow-lg p-5 md:p-8 animate-fade-in">
       <div className="flex justify-between items-center mb-6 border-b pb-4">
         <h2 className="text-2xl font-bold text-indigo-900">My Profile</h2>
         <button 
@@ -3263,7 +3326,7 @@ const FacultyProfile = ({ user, setUser, setFacultyList, showSuccess, showError,
         </button>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:p-6">
         <div className="space-y-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
           <h3 className="font-bold text-gray-700 mb-2 border-b pb-1">Academic Information (Read Only)</h3>
           <p><span className="font-medium text-gray-500">Name:</span> {user.name}</p>
@@ -3291,7 +3354,7 @@ const FacultyProfile = ({ user, setUser, setFacultyList, showSuccess, showError,
         </div>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8 border-t pt-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:p-8 mt-8 border-t pt-6">
         <div>
           <h3 className="text-lg font-bold text-gray-800 mb-4 pb-2">AI Score</h3>
           <div className="flex items-center gap-4">
@@ -3343,7 +3406,7 @@ const StudentProfile = ({ user, setUser, setStudents, showSuccess, showError, up
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-lg p-8 animate-fade-in">
+    <div className="bg-white rounded-xl shadow-lg p-5 md:p-8 animate-fade-in">
       <div className="flex justify-between items-center mb-6 border-b pb-4">
         <h2 className="text-2xl font-bold text-indigo-900">My Profile</h2>
         <button 
@@ -3353,7 +3416,7 @@ const StudentProfile = ({ user, setUser, setStudents, showSuccess, showError, up
         </button>
       </div>
       
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:p-6">
         <div className="space-y-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
           <h3 className="font-bold text-gray-700 mb-2 border-b pb-1">Academic Information (Read Only)</h3>
           <p><span className="font-medium text-gray-500">Roll No:</span> {user.rollNo}</p>
@@ -3435,6 +3498,7 @@ const StudentDashboard = ({
   }) => {
   
   const [view, setView] = useState<'home' | 'requests' | 'no_dues' | 'status' | 'profile'>('home');
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   // FAB State
   const [showFabMenu, setShowFabMenu] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -3514,7 +3578,7 @@ const StudentDashboard = ({
           </button>
         </div>
 
-        <div className="bg-white rounded-xl shadow overflow-hidden">
+        <div className="bg-white rounded-xl shadow overflow-hidden overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500">
@@ -3528,7 +3592,7 @@ const StudentDashboard = ({
             </thead>
             <tbody>
               {myRequests.length === 0 && (
-                <tr><td colSpan={6} className="p-8 text-center text-gray-400">No requests found.</td></tr>
+                <tr><td colSpan={6} className="p-5 md:p-8 text-center text-gray-400">No requests found.</td></tr>
               )}
               {myRequests.map(r => (
                 <tr key={r.id} className="border-b hover:bg-gray-50 transition">
@@ -3630,7 +3694,7 @@ const StudentDashboard = ({
           )}
         </div>
 
-        <div className="bg-white rounded-xl shadow overflow-hidden">
+        <div className="bg-white rounded-xl shadow overflow-hidden overflow-x-auto">
           <table className="w-full text-left">
             <thead>
               <tr className="bg-gray-50 border-b text-xs uppercase text-gray-500">
@@ -3641,7 +3705,7 @@ const StudentDashboard = ({
             </thead>
             <tbody>
               {mySubjects.length === 0 && (
-                <tr><td colSpan={3} className="p-8 text-center text-gray-400">No subjects found.</td></tr>
+                <tr><td colSpan={3} className="p-5 md:p-8 text-center text-gray-400">No subjects found.</td></tr>
               )}
               {mySubjects.map(ss => (
                 <tr key={ss.id} className="border-b hover:bg-gray-50 transition">
@@ -3676,13 +3740,18 @@ const StudentDashboard = ({
   const pendingFeesTotal = user.fees?.filter(f => f.status === 'Pending').reduce((sum, f) => sum + f.amount, 0) || 0;
 
   return (
-    <div className="p-6 max-w-7xl mx-auto pb-24">
-       <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-800">Student Portal</h1>
-          <p className="text-gray-500">Roll number: {user.rollNo} | Dept: {user.department} (Sec {user.section})</p>
+    <div className="p-3 md:p-6 max-w-7xl mx-auto pb-24">
+       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+        <div className="flex justify-between items-center w-full md:w-auto">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold text-gray-800">Student Portal</h1>
+            <p className="text-gray-500 text-sm md:text-base">Roll number: {user.rollNo} | Dept: {user.department} (Sec {user.section})</p>
+          </div>
+          <button className="md:hidden p-2 text-gray-600 hover:text-gray-900 bg-white rounded-lg shadow-sm border border-gray-200" onClick={() => setIsMobileDrawerOpen(true)}>
+            <Menu size={24} />
+          </button>
         </div>
-        <div className="flex flex-wrap bg-white rounded-lg p-1 shadow-sm border gap-1">
+        <div className="flex flex-wrap bg-white rounded-lg p-1 shadow-sm border gap-1 hidden md:flex">
           <button onClick={() => setView('home')} className={`px-4 py-2 rounded-md text-sm font-bold transition ${view === 'home' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}>Dashboard</button>
           <button onClick={() => setView('profile')} className={`px-4 py-2 rounded-md text-sm font-bold transition ${view === 'profile' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}>Profile</button>
           <button onClick={() => setView('requests')} className={`px-4 py-2 rounded-md text-sm font-bold transition ${view === 'requests' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'}`}>Requests</button>
@@ -3703,14 +3772,14 @@ const StudentDashboard = ({
       </div>
 
       {view === 'home' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 md:p-6">
           {/* Profile Card */}
-        <div className="bg-white rounded-xl shadow-xl p-6 border-t-4 border-indigo-600">
+        <div className="bg-white rounded-xl shadow-xl p-3 md:p-6 border-t-4 border-indigo-600">
           <div className="flex flex-col items-center pb-6 border-b">
-            <div className="w-24 h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-3xl mb-4 shadow-inner">
+            <div className="w-16 h-16 md:w-24 md:h-24 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-bold text-2xl md:text-3xl mb-4 shadow-inner">
               {user.name.charAt(0)}
             </div>
-            <h2 className="text-2xl font-bold text-gray-800">{user.name}</h2>
+            <h2 className="text-2xl md:text-3xl font-bold text-gray-800">{user.name}</h2>
             <p className="text-indigo-600 font-medium">{user.department} • {user.collegeClass}</p>
             <div className="mt-2 flex gap-2">
               <span className="text-xs bg-indigo-50 text-indigo-700 px-2 py-1 rounded-full font-bold">Section {user.section}</span>
@@ -3766,8 +3835,8 @@ const StudentDashboard = ({
         {/* Dashboard Content */}
         <div className="lg:col-span-2 space-y-6">
             {/* Academic & Internal Marks */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-               <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-indigo-500">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:p-6">
+               <div className="bg-white rounded-xl shadow-lg p-3 md:p-6 border-l-4 border-indigo-500">
                   <h3 className="font-bold text-lg mb-4 flex items-center gap-2 text-indigo-900"><Activity size={18}/> Internal Assessment</h3>
                   <div className="space-y-4">
                      {(internalMarks.filter(m => m.student_id === user.rollNo).map(m => { const sub = subjects.find(s => s.id === m.subject_id); return { ...m, subjectName: sub?.name || m.subject_id }; }).sort((a,b) => (a as any).subjectName.localeCompare((b as any).subjectName)) || []).map((m, i) => (
@@ -3783,7 +3852,7 @@ const StudentDashboard = ({
                      ))}
                   </div>
                </div>
-               <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-green-500">
+               <div className="bg-white rounded-xl shadow-lg p-3 md:p-6 border-l-4 border-green-500">
                   <h3 className="font-bold text-lg mb-4 flex items-center gap-2 text-green-900"><CheckCircle size={18}/> Fees & Payments</h3>
                   <div className="space-y-3">
                      {user.fees?.map((f, i) => (
@@ -3805,8 +3874,8 @@ const StudentDashboard = ({
             </div>
 
             {/* Results & Documents */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-               <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-blue-500">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:p-6">
+               <div className="bg-white rounded-xl shadow-lg p-3 md:p-6 border-l-4 border-blue-500">
                   <h3 className="font-bold text-lg mb-4 flex items-center gap-2 text-blue-900"><FileText size={18}/> Semester Performance</h3>
                   <div className="space-y-4">
                      {user.results?.map((r, i) => (
@@ -3830,7 +3899,7 @@ const StudentDashboard = ({
                      ))}
                   </div>
                </div>
-               <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-orange-500">
+               <div className="bg-white rounded-xl shadow-lg p-3 md:p-6 border-l-4 border-orange-500">
                   <h3 className="font-bold text-lg mb-4 flex items-center gap-2 text-orange-900"><Folder size={18}/> Original Documents (Scanned)</h3>
                   <div className="grid grid-cols-2 gap-3">
                      {user.documents?.map((d, i) => (
@@ -3847,7 +3916,7 @@ const StudentDashboard = ({
                </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow p-6">
+            <div className="bg-white rounded-xl shadow p-3 md:p-6">
               <h3 className="font-bold text-lg mb-4 flex justify-between items-center">
                 <div className="flex items-center gap-2"><CheckCircle size={18}/> Attendance History</div>
                 <span className="text-xs font-bold text-green-600 bg-green-100 px-3 py-1 rounded-full">Overall: {user.attendance ?? 100}%</span>
@@ -3883,7 +3952,7 @@ const StudentDashboard = ({
               </div>
             </div>
 
-            <div className="bg-white rounded-xl shadow p-6">
+            <div className="bg-white rounded-xl shadow p-3 md:p-6">
               <h3 className="font-bold text-lg mb-4 flex items-center gap-2"><FileText size={18}/> Submission History</h3>
               <div className="flex flex-col md:flex-row">
                  <div className="flex-1 space-y-3 max-h-60 overflow-y-auto pr-2">
@@ -3901,7 +3970,7 @@ const StudentDashboard = ({
                     ))}
                  </div>
                  <div className="w-full md:w-48 h-48">
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                        <PieChart>
                          <Pie data={data} innerRadius={40} outerRadius={60} paddingAngle={5} dataKey="value">
                            {data.map((entry, index) => <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />)}
@@ -3943,7 +4012,7 @@ const StudentDashboard = ({
       {/* Request Modal */}
       {showRequestModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl p-6 w-full max-w-md">
+          <div className="bg-white rounded-xl p-3 md:p-6 w-full max-w-md">
             <div className="flex justify-between mb-4">
               <h3 className="font-bold text-lg">New Request</h3>
               <button onClick={() => setShowRequestModal(false)}><X/></button>
@@ -3993,7 +4062,7 @@ const StudentDashboard = ({
       )}
       {showUploadModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-           <div className="bg-white rounded-xl p-6 w-full max-w-md">
+           <div className="bg-white rounded-xl p-3 md:p-6 w-full max-w-md">
               <div className="flex justify-between mb-4"><h3 className="font-bold text-lg">New Submission</h3><button onClick={() => setShowUploadModal(false)}><X/></button></div>
               <form onSubmit={handleUpload} className="space-y-4">
                  <input required className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" placeholder="Title" value={uploadTitle} onChange={e => setUploadTitle(e.target.value)}/>
@@ -4029,7 +4098,7 @@ const StudentDashboard = ({
       {/* Message Modal */}
       {showMessageModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-           <div className="bg-white rounded-xl p-6 w-full max-w-md">
+           <div className="bg-white rounded-xl p-3 md:p-6 w-full max-w-md">
               <div className="flex justify-between mb-4"><h3 className="font-bold text-lg">Send Message</h3><button onClick={() => setShowMessageModal(false)}><X/></button></div>
               <form onSubmit={handleSendMsg} className="space-y-4">
                  <label className="text-sm font-bold text-gray-500">To Faculty</label>
@@ -4044,8 +4113,27 @@ const StudentDashboard = ({
       )}
 
       {view === 'status' && (
-        <div className="bg-white rounded-lg p-6 shadow-sm border border-gray-200 mt-6">
+        <div className="bg-white rounded-lg p-3 md:p-6 shadow-sm border border-gray-200 mt-6">
            <StatusViewer user={user} facultyList={facultyList} departments={departments} />
+        </div>
+      )}
+      {/* Mobile Drawer (Hamburger Menu) - ROOT LEVEL */}
+      {isMobileDrawerOpen && (
+        <div className="md:hidden">
+          <div className="fixed inset-0 bg-black/50 z-[9998] transition-opacity duration-300" onClick={() => setIsMobileDrawerOpen(false)} />
+          <div className="fixed top-0 left-0 w-64 h-full bg-white z-[9999] shadow-2xl flex flex-col animate-slide-in-right">
+              <div className="p-4 border-b flex justify-between items-center bg-indigo-50">
+                 <span className="font-bold text-xl text-indigo-900">Menu</span>
+                 <button onClick={() => setIsMobileDrawerOpen(false)} className="p-2 text-gray-600 hover:text-gray-900"><X size={20}/></button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-2 pb-24">
+                 <button onClick={() => { setView('home'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'home' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Activity size={18} className="mr-3"/> Dashboard</button>
+                 <button onClick={() => { setView('profile'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'profile' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><UserIcon size={18} className="mr-3"/> Profile</button>
+                 <button onClick={() => { setView('requests'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'requests' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><FileText size={18} className="mr-3"/> Requests</button>
+                 <button onClick={() => { setView('no_dues'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'no_dues' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><FileCheck size={18} className="mr-3"/> No Dues</button>
+                 <button onClick={() => { setView('status'); setIsMobileDrawerOpen(false); }} className={`flex items-center p-3 rounded-lg text-sm font-medium transition ${view === 'status' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-50'}`}><Eye size={18} className="mr-3"/> Status</button>
+              </div>
+          </div>
         </div>
       )}
     </div>
@@ -4224,13 +4312,13 @@ export const TimetableEditor = ({ user, showSuccess, showError, departments, sub
     }
   };
 
-  if (loading) return <div className="p-8 text-center text-gray-500">Loading timetable...</div>;
+  if (loading) return <div className="p-5 md:p-8 text-center text-gray-500">Loading timetable...</div>;
 
 
 
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-md">
+    <div className="bg-white p-3 md:p-6 rounded-xl shadow-md">
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2"><Calendar className="text-indigo-600" /> My Timetable</h2>
         <div className="flex gap-4">
@@ -4299,7 +4387,7 @@ export const TimetableEditor = ({ user, showSuccess, showError, departments, sub
 
       {editingCell && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-xl shadow-xl p-6 w-96 max-w-full">
+          <div className="bg-white rounded-xl shadow-xl p-3 md:p-6 w-96 max-w-full">
             <h3 className="text-lg font-bold mb-4">
               Edit {editingCell.day} - {PERIODS.find(p => p.id === editingCell.periodId)?.name}
             </h3>
@@ -4384,7 +4472,7 @@ export const StatusViewer = ({ user, facultyList, departments, subjects }: any) 
   });
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-md">
+    <div className="bg-white p-3 md:p-6 rounded-xl shadow-md">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2"><Clock className="text-indigo-600" /> Live Faculty Status</h2>
         <div className="relative w-full md:w-64">
@@ -4467,7 +4555,7 @@ export const StatusViewer = ({ user, facultyList, departments, subjects }: any) 
       
       {selectedFacultyForModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 animate-fade-in relative">
+          <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-3 md:p-6 animate-fade-in relative">
             <button onClick={() => setSelectedFacultyForModal(null)} className="absolute top-4 right-4 p-2 text-gray-500 hover:text-red-600 transition bg-gray-100 rounded-full">
               <X size={20}/>
             </button>
