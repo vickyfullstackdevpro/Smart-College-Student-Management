@@ -442,13 +442,59 @@ const Chatbot = ({ students, facultyList }: { students: Student[], facultyList: 
   );
 };
 
+function useHistoryView<T extends string>(initialView: T, namespace: string): [T, (newView: T) => void] {
+  const [view, setViewState] = useState<T>(() => {
+    const hash = window.location.hash.replace('#', '');
+    if (hash && hash.startsWith(namespace + '-')) {
+      return hash.replace(namespace + '-', '') as T;
+    }
+    return initialView;
+  });
+
+  useEffect(() => {
+    const currentHash = window.location.hash.replace('#', '');
+    if (!currentHash || !currentHash.startsWith(namespace + '-')) {
+      window.history.replaceState({ view: initialView, ns: namespace }, '', `#${namespace}-${initialView}`);
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      if ((window as any).__interceptBack) {
+          (window as any).__interceptBack = false;
+          return;
+      }
+
+      if (event.state && event.state.ns === namespace && event.state.view) {
+        setViewState(event.state.view);
+      } else {
+        const hash = window.location.hash.replace('#', '');
+        if (hash.startsWith(namespace + '-')) {
+          setViewState(hash.replace(namespace + '-', '') as T);
+        } else {
+          setViewState(initialView);
+        }
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [initialView, namespace]);
+
+  const setView = (newView: T) => {
+    if (view === newView) return;
+    setViewState(newView);
+    window.history.pushState({ view: newView, ns: namespace }, '', `#${namespace}-${newView}`);
+  };
+
+  return [view, setView];
+}
+
 // 3. Faculty Dashboard
 const FacultyDashboard = ({ 
-    user, students, submissions, facultyList, departments, pendingRequests, gatePassRequests, setStudents, setFacultyList, setPendingRequests, setGatePassRequests, messages, setUser,
+    user, students, submissions, facultySubmissions, facultyList, departments, pendingRequests, gatePassRequests, setStudents, setFacultyList, setPendingRequests, setGatePassRequests, messages, setUser,
     studentSubjects, setStudentSubjects, hallTicketRequests, setHallTicketRequests, subjects, setSubjects, facultyMappings, setFacultyMappings,
     classAdvisors, setClassAdvisors, transactions, setTransactions, internalMarks, setInternalMarks, showSuccess, showError
   }: { 
-    user: Faculty | Principal, students: Student[], submissions: Submission[], facultyList: any[], departments: DepartmentData[], pendingRequests: PendingRequest[], gatePassRequests: GatePassRequest[],
+    user: Faculty | Principal, students: Student[], submissions: Submission[], facultySubmissions: FacultySubmission[], facultyList: any[], departments: DepartmentData[], pendingRequests: PendingRequest[], gatePassRequests: GatePassRequest[],
     setStudents: React.Dispatch<React.SetStateAction<Student[]>>, setFacultyList: any, setPendingRequests: any, setGatePassRequests: any, messages: Message[], setUser: any,
     studentSubjects: StudentSubject[], setStudentSubjects: React.Dispatch<React.SetStateAction<StudentSubject[]>>, hallTicketRequests: HallTicketRequest[], setHallTicketRequests: React.Dispatch<React.SetStateAction<HallTicketRequest[]>>,
     subjects: Subject[], setSubjects: React.Dispatch<React.SetStateAction<Subject[]>>, facultyMappings: FacultyClassMapping[], setFacultyMappings: React.Dispatch<React.SetStateAction<FacultyClassMapping[]>>,
@@ -458,7 +504,7 @@ const FacultyDashboard = ({
     showSuccess: (msg: string) => void, showError: (msg: string) => void
   }) => {
   
-  const [view, setView] = useState<'profile' | 'home' | 'manage' | 'attendance' | 'faculty_list' | 'students' | 'subjects' | 'mappings' | 'class_advisors' | 'requests' | 'ai_chat' | 'no_dues' | 'hall_tickets' | 'warden_hostel' | 'office_mgmt' | 'timetable' | 'status' | 'internal_marks'>('home');
+  const [view, setView] = useHistoryView<'profile' | 'home' | 'manage' | 'attendance' | 'faculty_list' | 'students' | 'subjects' | 'mappings' | 'class_advisors' | 'requests' | 'ai_chat' | 'no_dues' | 'hall_tickets' | 'warden_hostel' | 'office_mgmt' | 'timetable' | 'status' | 'internal_marks'>('home', 'faculty');
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [requestTab, setRequestTab] = useState<'MY_REQUESTS' | 'STUDENT_REQUESTS' | 'FACULTIES_REQUESTS'>('STUDENT_REQUESTS');
 
@@ -473,6 +519,29 @@ const FacultyDashboard = ({
   const [analyzing, setAnalyzing] = useState(false);
   const [showCallOverlay, setShowCallOverlay] = useState(false);
 
+  useEffect(() => {
+     const handlePopState = (e: PopStateEvent) => {
+        let intercepted = false;
+        if (aiAnalysis) { setAiAnalysis(null); intercepted = true; }
+        else if (showCallOverlay) { setShowCallOverlay(false); intercepted = true; }
+        else if (selectedFaculty) { setSelectedFaculty(null); intercepted = true; }
+        else if (selectedStudent) { setSelectedStudent(null); intercepted = true; }
+        else if (selectedSection) { setSelectedSection(null); intercepted = true; }
+        else if (selectedYear) { setSelectedYear(null); intercepted = true; }
+        else if (selectedDept) { setSelectedDept(null); intercepted = true; }
+        else if (selectedMapping) { setSelectedMapping(null); intercepted = true; }
+        else if (selectedAdvisorClass) { setSelectedAdvisorClass(null); intercepted = true; }
+
+        if (intercepted) {
+            (window as any).__interceptBack = true;
+            window.history.pushState({ view, ns: 'faculty' }, '', `#faculty-${view}`);
+            e.stopImmediatePropagation();
+        }
+     };
+     window.addEventListener('popstate', handlePopState, true);
+     return () => window.removeEventListener('popstate', handlePopState, true);
+  }, [view, aiAnalysis, showCallOverlay, selectedFaculty, selectedStudent, selectedSection, selectedYear, selectedDept, selectedMapping, selectedAdvisorClass]);
+
   // Faculty Actions (Requests / Submissions)
   const [showFabMenu, setShowFabMenu] = useState(false);
   const [showFacultyActionModal, setShowFacultyActionModal] = useState(false);
@@ -483,7 +552,9 @@ const FacultyDashboard = ({
   const [requestType, setRequestType] = useState<RequestType | string>(RequestType.GATE_PASS);
   const [submissionTitle, setSubmissionTitle] = useState('');
   const [submissionDesc, setSubmissionDesc] = useState('');
+  const [submissionType, setSubmissionType] = useState<'Assignment' | 'Project' | 'Certificate' | 'Link'>('Certificate');
   const [submissionLink, setSubmissionLink] = useState('');
+  const [submissionFile, setSubmissionFile] = useState<File | null>(null);
 
   useEffect(() => {
     setAiAnalysis(null);
@@ -609,13 +680,19 @@ const FacultyDashboard = ({
     e.preventDefault();
     if (!submissionTitle) return showError("Please provide a title");
     try {
+      let publicUrl = undefined;
+      if (submissionFile) {
+        const { uploadStudentFileToStorage } = await import('./services/supabaseApi');
+        publicUrl = await uploadStudentFileToStorage(submissionFile, user.id, 'Fac_Submision');
+      }
+      
       const newSub = {
         title: submissionTitle,
-        type: 'Document',
+        type: submissionType,
         description: submissionDesc,
-        link: submissionLink,
-        date: new Date().toISOString(),
-        status: 'Submitted'
+        fileName: submissionType === 'Link' ? '' : (submissionFile?.name || 'uploaded_file.pdf'),
+        link: submissionType === 'Link' ? submissionLink : publicUrl,
+        date: new Date().toISOString().split('T')[0]
       };
       await submitFacultySubmission(user.id, newSub);
       showSuccess("Submission successful!");
@@ -623,6 +700,9 @@ const FacultyDashboard = ({
       setSubmissionTitle('');
       setSubmissionDesc('');
       setSubmissionLink('');
+      setSubmissionFile(null);
+      // Wait for app state refresh
+      setTimeout(() => window.location.reload(), 1000);
     } catch (err: any) {
       showError(err.message || "Failed to submit");
     }
@@ -631,7 +711,7 @@ const FacultyDashboard = ({
   const runAnalysis = async (student: Student) => {
     setAnalyzing(true);
     try {
-      const studentSubs = submissions.filter(s => s.studentId === student.id);
+      const studentSubs = submissions.filter(s => s.studentId === student.id || s.studentId === student.rollNo);
       const result = await analyzeStudentData(student, studentSubs);
       setAiAnalysis(result);
     } catch (err) {
@@ -1030,7 +1110,8 @@ const FacultyDashboard = ({
       );
     }
 
-    return <FacultyProfile user={user} setUser={setUser} setFacultyList={setFacultyList} showSuccess={showSuccess} showError={showError} updateFacultyProfile={updateFacultyProfile} />;
+    return <FacultyProfile user={user} setUser={setUser} setFacultyList={setFacultyList} 
+showSuccess={showSuccess} showError={showError} updateFacultyProfile={updateFacultyProfile} facultySubmissions={facultySubmissions} />;
   };
 
   const renderAttendanceUI = () => {
@@ -2380,6 +2461,7 @@ const FacultyDashboard = ({
                   <p className="text-gray-600"><span className="font-bold">Academic Details:</span> {selectedFaculty.academicDetails || 'No academic details available.'}</p>
                 </div>
               </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:p-8 mt-8">
                 <div>
                   <h3 className="text-lg font-bold text-gray-800 mb-4 border-b pb-2">AI Score</h3>
@@ -2400,6 +2482,34 @@ const FacultyDashboard = ({
                   </div>
                 </div>
               </div>
+              
+              <div className="mt-8 border-t pt-6">
+                 <h3 className="font-bold text-gray-700 mb-3"><FileText size={18} className="inline mr-2" />Faculty Submissions</h3>
+                 <div className="space-y-3 max-h-80 overflow-y-auto pr-2">
+                    {facultySubmissions.filter(s => s.facultyId === selectedFaculty.id || s.facultyId === selectedFaculty.username).length > 0 ? (
+                      facultySubmissions.filter(s => s.facultyId === selectedFaculty.id || s.facultyId === selectedFaculty.username).map(s => (
+                        <div key={s.id} className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex items-start gap-4 hover:shadow-md transition">
+                           <div className="mt-1 bg-white p-2 rounded-lg shadow-sm border border-gray-100">
+                             {s.type === 'Link' ? <LinkIcon size={20} className="text-blue-500"/> : <FileText size={20} className="text-indigo-500"/>}
+                           </div>
+                           <div className="flex-1 overflow-hidden">
+                             <p className="font-bold text-gray-800 truncate">{s.title}</p>
+                             <p className="text-xs font-semibold text-indigo-600 mb-1">{s.type} • {new Date(s.date).toLocaleDateString()}</p>
+                             {s.description && <p className="text-sm text-gray-600 line-clamp-2 mt-1">{s.description}</p>}
+                           </div>
+                           {s.link && (
+                             <a href={s.link} target="_blank" rel="noopener noreferrer" className="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-lg text-sm font-bold hover:bg-indigo-200 transition shrink-0">
+                               View
+                             </a>
+                           )}
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-gray-500 text-sm italic">No submissions uploaded yet.</p>
+                    )}
+                 </div>
+              </div>
+
             </div>
           </div>
         );
@@ -2563,7 +2673,8 @@ const FacultyDashboard = ({
                   <span className="font-bold text-orange-600">{facultyUser.academicScore ?? 100}/100</span>
                 </div>
               </div>
-            </div>
+                </div>
+
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 md:p-6">
@@ -2586,6 +2697,34 @@ const FacultyDashboard = ({
               <p className="text-xl font-bold text-gray-800">{user.role === UserRole.PRINCIPAL ? 'ALL DEPARTMENTS' : facultyUser.department}</p>
             </div>
           </div>
+          
+          <div className="bg-white rounded-xl shadow p-5 md:p-8">
+             <h3 className="font-bold text-gray-700 mb-3 border-b pb-2"><FileText size={18} className="inline mr-2" />My Submissions History</h3>
+             <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
+                {facultySubmissions.filter(s => s.facultyId === user.id || s.facultyId === user.username).length > 0 ? (
+                  facultySubmissions.filter(s => s.facultyId === user.id || s.facultyId === user.username).map(s => (
+                    <div key={s.id} className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex items-start gap-4 hover:shadow-md transition">
+                       <div className="mt-1 bg-white p-2 rounded-lg shadow-sm border border-gray-100">
+                         {s.type === 'Link' ? <LinkIcon size={20} className="text-blue-500"/> : <FileText size={20} className="text-indigo-500"/>}
+                       </div>
+                       <div className="flex-1 overflow-hidden">
+                         <p className="font-bold text-gray-800 truncate">{s.title}</p>
+                         <p className="text-xs font-semibold text-indigo-600 mb-1">{s.type} • {new Date(s.date).toLocaleDateString()}</p>
+                         {s.description && <p className="text-sm text-gray-600 line-clamp-2 mt-1">{s.description}</p>}
+                       </div>
+                       {s.link && (
+                         <a href={s.link} target="_blank" rel="noopener noreferrer" className="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-lg text-sm font-bold hover:bg-indigo-200 transition shrink-0">
+                           View
+                         </a>
+                       )}
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-gray-500 text-sm italic">No submissions uploaded yet.</p>
+                )}
+             </div>
+          </div>
+
         </div>
       );
     }
@@ -2720,7 +2859,7 @@ const FacultyDashboard = ({
               <div className="bg-white rounded-xl shadow p-4">
                  <h3 className="font-bold text-gray-700 mb-3">Submissions</h3>
                  <div className="space-y-2 max-h-80 overflow-y-auto">
-                    {submissions.filter(s => s.studentId === selectedStudent.id).map(s => (
+                    {submissions.filter(s => s.studentId === selectedStudent.id || s.studentId === selectedStudent.rollNo).map(s => (
                       <div key={s.id} className="p-3 bg-gray-50 rounded border flex items-start gap-3">
                          <div className="mt-1">
                            {s.type === 'Link' ? <LinkIcon size={16} className="text-blue-500"/> : <FileText size={16} className="text-gray-400"/>}
@@ -2728,9 +2867,9 @@ const FacultyDashboard = ({
                          <div className="flex-1 overflow-hidden">
                            <p className="font-medium text-sm truncate">{s.title}</p>
                            <p className="text-xs text-gray-500">{s.type} • {s.date}</p>
-                           {s.type === 'Link' && s.link && (
+                           {s.link && (
                                <a href={s.link} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 underline truncate block mt-1 hover:text-blue-800">
-                                   {s.link}
+                                   View File / Link
                                </a>
                            )}
                            {s.description && <p className="text-xs text-gray-600 mt-1 italic line-clamp-2">"{s.description}"</p>}
@@ -3222,8 +3361,29 @@ const FacultyDashboard = ({
                   ) : (
                     <form onSubmit={handleSendFacultySubmission} className="space-y-4">
                        <input required className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" placeholder="Title" value={submissionTitle} onChange={e => setSubmissionTitle(e.target.value)}/>
-                       <textarea required className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded h-20" placeholder="Description" value={submissionDesc} onChange={e => setSubmissionDesc(e.target.value)}/>
-                       <input type="url" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" placeholder="Link / URL (Optional)" value={submissionLink} onChange={e => setSubmissionLink(e.target.value)}/>
+                       
+                       <div className="space-y-1">
+                          <label className="text-xs font-bold text-gray-500">Submission Type</label>
+                          <select className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" value={submissionType} onChange={e => setSubmissionType(e.target.value as any)}>
+                              <option value="Certificate">Certificate</option>
+                              <option value="Project">Project</option>
+                              <option value="Assignment">Assignment</option>
+                              <option value="Link">Link / URL</option>
+                          </select>
+                       </div>
+
+                       {submissionType === 'Link' ? (
+                          <div className="animate-fade-in space-y-4">
+                              <input required type="url" className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded" placeholder="https://..." value={submissionLink} onChange={e => setSubmissionLink(e.target.value)}/>
+                              <textarea className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded h-20" placeholder="Description of your submission..." value={submissionDesc} onChange={e => setSubmissionDesc(e.target.value)} />
+                          </div>
+                       ) : (
+                          <div className="animate-fade-in space-y-4">
+                              <input type="file" onChange={e => setSubmissionFile(e.target.files?.[0] || null)} className="w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
+                              <textarea className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded h-20" placeholder="Optional Description..." value={submissionDesc} onChange={e => setSubmissionDesc(e.target.value)} />
+                          </div>
+                       )}
+
                        <button type="submit" className="w-full bg-indigo-600 text-white font-bold rounded py-3 hover:bg-indigo-700 transition shadow-lg">Submit</button>
                     </form>
                   )}
@@ -3294,7 +3454,7 @@ const FacultyDashboard = ({
   );
 };
 
-const FacultyProfile = ({ user, setUser, setFacultyList, showSuccess, showError, updateFacultyProfile }: any) => {
+const FacultyProfile = ({ user, setUser, setFacultyList, showSuccess, showError, updateFacultyProfile, facultySubmissions }: any) => {
   const [editMode, setEditMode] = useState(false);
   const [formData, setFormData] = useState({
     phone: user.phone || '',
@@ -3373,6 +3533,33 @@ const FacultyProfile = ({ user, setUser, setFacultyList, showSuccess, showError,
             <span className="font-bold text-orange-600">{user.academicScore ?? 100}/100</span>
           </div>
         </div>
+      </div>
+
+      <div className="mt-8">
+         <h3 className="font-bold text-gray-700 mb-3 border-b pb-2"><FileText size={18} className="inline mr-2" />My Submissions History</h3>
+         <div className="space-y-3 max-h-60 overflow-y-auto pr-2">
+            {facultySubmissions.filter((s:any) => s.facultyId === user.id || s.facultyId === user.username).length > 0 ? (
+              facultySubmissions.filter((s:any) => s.facultyId === user.id || s.facultyId === user.username).map((s:any) => (
+                <div key={s.id} className="p-4 bg-gray-50 rounded-xl border border-gray-200 flex items-start gap-4 hover:shadow-md transition">
+                   <div className="mt-1 bg-white p-2 rounded-lg shadow-sm border border-gray-100">
+                     {s.type === 'Link' ? <LinkIcon size={20} className="text-blue-500"/> : <FileText size={20} className="text-indigo-500"/>}
+                   </div>
+                   <div className="flex-1 overflow-hidden">
+                     <p className="font-bold text-gray-800 truncate">{s.title}</p>
+                     <p className="text-xs font-semibold text-indigo-600 mb-1">{s.type} • {new Date(s.date).toLocaleDateString()}</p>
+                     {s.description && <p className="text-sm text-gray-600 line-clamp-2 mt-1">{s.description}</p>}
+                   </div>
+                   {s.link && (
+                     <a href={s.link} target="_blank" rel="noopener noreferrer" className="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-lg text-sm font-bold hover:bg-indigo-200 transition shrink-0">
+                       View
+                     </a>
+                   )}
+                </div>
+              ))
+            ) : (
+              <p className="text-gray-500 text-sm italic">No submissions uploaded yet.</p>
+            )}
+         </div>
       </div>
     </div>
   );
@@ -3489,7 +3676,7 @@ const StudentDashboard = ({
     setUser, setStudents, myAttendanceHistory
   }: { 
     user: Student, submissions: Submission[], facultyList: Faculty[], departments: DepartmentData[], gatePassRequests: GatePassRequest[],
-    onUpload: (sub: Submission) => void, onSendMessage: (toId: string, content: string) => void,
+    onUpload: (sub: Submission, file?: File) => Promise<void>, onSendMessage: (toId: string, content: string) => void,
     onSendGatePassRequest: (req: GatePassRequest) => void,
     studentSubjects: StudentSubject[], hallTicketRequests: HallTicketRequest[], setHallTicketRequests: React.Dispatch<React.SetStateAction<HallTicketRequest[]>>,
       internalMarks: InternalMark[], subjects: Subject[],
@@ -3497,13 +3684,31 @@ const StudentDashboard = ({
     setUser: any, setStudents: any, myAttendanceHistory: AttendanceRecord[]
   }) => {
   
-  const [view, setView] = useState<'home' | 'requests' | 'no_dues' | 'status' | 'profile'>('home');
+  const [view, setView] = useHistoryView<'home' | 'requests' | 'no_dues' | 'status' | 'profile'>('home', 'student');
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   // FAB State
   const [showFabMenu, setShowFabMenu] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showMessageModal, setShowMessageModal] = useState(false);
   const [showRequestModal, setShowRequestModal] = useState(false);
+
+  useEffect(() => {
+     const handlePopState = (e: PopStateEvent) => {
+        let intercepted = false;
+        if (showUploadModal) { setShowUploadModal(false); intercepted = true; }
+        else if (showMessageModal) { setShowMessageModal(false); intercepted = true; }
+        else if (showRequestModal) { setShowRequestModal(false); intercepted = true; }
+        else if (showFabMenu) { setShowFabMenu(false); intercepted = true; }
+
+        if (intercepted) {
+            (window as any).__interceptBack = true;
+            window.history.pushState({ view, ns: 'student' }, '', `#student-${view}`);
+            e.stopImmediatePropagation();
+        }
+     };
+     window.addEventListener('popstate', handlePopState, true);
+     return () => window.removeEventListener('popstate', handlePopState, true);
+  }, [view, showUploadModal, showMessageModal, showRequestModal, showFabMenu]);
 
   const [requestType, setRequestType] = useState<RequestType>(RequestType.GATE_PASS);
   const [requestReason, setRequestReason] = useState('');
@@ -3539,23 +3744,24 @@ const StudentDashboard = ({
   const [uploadType, setUploadType] = useState<Submission['type']>('Assignment');
   const [uploadLink, setUploadLink] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
   
   const [msgContent, setMsgContent] = useState('');
   const [msgRecipient, setMsgRecipient] = useState(facultyList[0]?.id || '');
 
-  const handleUpload = (e: React.FormEvent) => {
+  const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    onUpload({
+    await onUpload({
       id: `sub${Date.now()}`, 
       studentId: user.id, 
       title: uploadTitle, 
       type: uploadType,
       date: new Date().toISOString().split('T')[0], 
-      fileName: uploadType === 'Link' ? '' : 'uploaded_file.pdf',
+      fileName: uploadType === 'Link' ? '' : (uploadFile?.name || 'uploaded_file.pdf'),
       link: uploadType === 'Link' ? uploadLink : undefined,
       description: uploadDescription
-    });
-    setUploadTitle(''); setUploadLink(''); setUploadDescription('');
+    }, uploadFile || undefined);
+    setUploadTitle(''); setUploadLink(''); setUploadDescription(''); setUploadFile(null);
     setShowUploadModal(false);
   };
 
@@ -4084,7 +4290,7 @@ const StudentDashboard = ({
                     </div>
                  ) : (
                     <div className="animate-fade-in space-y-4">
-                        <input type="file" className="w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
+                        <input type="file" onChange={e => setUploadFile(e.target.files?.[0] || null)} className="w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"/>
                         <textarea className="w-full bg-white text-gray-900 border border-gray-300 p-2 rounded h-20" placeholder="Optional Description..." value={uploadDescription} onChange={e => setUploadDescription(e.target.value)} />
                     </div>
                  )}
@@ -4622,6 +4828,7 @@ export default function App() {
     gatePassRequests, setGatePassRequests,
     departments, setDepartments,
     submissions, setSubmissions,
+    facultySubmissions, setFacultySubmissions,
     messages, setMessages,
     studentSubjects, setStudentSubjects,
     hallTicketRequests, setHallTicketRequests,
@@ -4740,6 +4947,7 @@ export default function App() {
             user={user as Faculty | Principal} 
             students={students} 
             submissions={submissions}
+            facultySubmissions={facultySubmissions}
             facultyList={facultyList}
             departments={departments}
             pendingRequests={pendingRequests}
@@ -4774,7 +4982,22 @@ export default function App() {
             facultyList={facultyList}
             departments={departments}
             gatePassRequests={gatePassRequests}
-            onUpload={(sub) => setSubmissions([...submissions, sub])}
+            onUpload={async (sub, file) => {
+              try {
+                const { submitStudentSubmission, uploadStudentFileToStorage } = await import('./services/supabaseApi');
+                let finalSub = { ...sub };
+                if (file) {
+                   const publicUrl = await uploadStudentFileToStorage(file, sub.studentId);
+                   finalSub.link = publicUrl;
+                }
+                await submitStudentSubmission(finalSub.studentId, finalSub);
+                setSubmissions([...submissions, finalSub]);
+                showSuccess('Submission uploaded successfully');
+              } catch (err) {
+                console.error(err);
+                showError('Failed to upload submission');
+              }
+            }}
             onSendMessage={handleSendMessage}
             onSendGatePassRequest={handleSendGatePassRequest}
             studentSubjects={studentSubjects}

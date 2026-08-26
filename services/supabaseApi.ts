@@ -996,11 +996,46 @@ export const submitFacultySubmission = async (facultyId: string, submission: any
   const { error } = await supabase.from('faculty_submissions').insert([{
     faculty_id: facultyId,
     title: submission.title,
-    description: submission.description,
-    target_role: submission.targetRole,
-    file_url: submission.fileUrl,
+    type: submission.type,
     date: submission.date,
-    status: submission.status
+    file_name: submission.fileName,
+    link: submission.link,
+    description: submission.description
+  }]);
+  if (error) throw error;
+};
+
+export const uploadStudentFileToStorage = async (file: File, studentId: string, bucketName: string = 'Submision'): Promise<string> => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  
+  const fileExt = file.name.split('.').pop();
+  const fileName = `${Date.now()}_${Math.floor(Math.random() * 1000000000)}.${fileExt}`;
+  const filePath = `${studentId}/${fileName}`;
+  
+  // @ts-ignore
+  const { data, error } = await supabase.storage.from(bucketName).upload(filePath, file, {
+    cacheControl: '3600',
+    upsert: false
+  });
+  
+  if (error) throw error;
+  
+  // @ts-ignore
+  const { data: urlData } = supabase.storage.from(bucketName).getPublicUrl(filePath);
+  return urlData.publicUrl;
+};
+
+export const submitStudentSubmission = async (studentId: string, submission: any) => {
+  if (!isSupabaseConfigured()) throw new Error('Supabase not configured');
+  // @ts-ignore
+  const { error } = await supabase.from('student_submissions').insert([{
+    student_id: studentId,
+    title: submission.title,
+    type: submission.type,
+    date: submission.date,
+    file_name: submission.fileName,
+    link: submission.link,
+    description: submission.description
   }]);
   if (error) throw error;
 };

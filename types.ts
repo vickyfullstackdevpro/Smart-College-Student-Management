@@ -298,6 +298,17 @@ export interface Submission {
   description?: string;
 }
 
+export interface FacultySubmission {
+  id: string;
+  facultyId: string;
+  title: string;
+  type: 'Assignment' | 'Project' | 'Certificate' | 'Link';
+  date: string;
+  fileName?: string;
+  link?: string;
+  description?: string;
+}
+
 export interface Message {
   id: string;
   fromId: string;

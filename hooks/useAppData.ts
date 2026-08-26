@@ -11,6 +11,7 @@ export const useAppData = () => {
   const [gatePassRequests, setGatePassRequests] = useState<GatePassRequest[]>([]);
   const [departments, setDepartments] = useState<DepartmentData[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [facultySubmissions, setFacultySubmissions] = useState<FacultySubmission[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [studentSubjects, setStudentSubjects] = useState<StudentSubject[]>([]);
   const [hallTicketRequests, setHallTicketRequests] = useState<HallTicketRequest[]>([]);
@@ -26,7 +27,7 @@ export const useAppData = () => {
         const [
           { data: st }, { data: fa }, { data: pr }, { data: sub },
           { data: fmap }, { data: cadv }, { data: ssub },
-          { data: gpass }, { data: fees }, { data: depts }, { data: imarks }
+          { data: gpass }, { data: fees }, { data: depts }, { data: imarks }, { data: st_subs }, { data: fac_subs }
         ] = await Promise.all([
           supabase.from('students').select(`*, departments(department_code)`),
           supabase.from('faculties').select(`*, departments!faculties_department_id_fkey(department_code)`),
@@ -38,7 +39,11 @@ export const useAppData = () => {
           supabase.from('requests').select('*, students(full_name, year, section, departments(department_code))'),
           supabase.from('fee_details').select('*'),
           supabase.from('departments').select('*'),
-          supabase.from('internal_marks').select('*')
+          supabase.from('internal_marks').select('*'),
+          // @ts-ignore
+          supabase.from('student_submissions').select('*'),
+          // @ts-ignore
+          supabase.from('faculty_submissions').select('*')
         ]);
         
         if (st) setStudents(st.map((s: any) => ({ ...s, id: s.user_id, regNo: s.user_id, rollNo: s.roll_number, name: s.full_name, department: s.departments?.department_code, collegeClass: s.year, section: s.section, residentialStatus: s.accommodation_type === 'hosteler' ? ResidentialStatus.HOSTELER : ResidentialStatus.DAY_SCHOLAR, attendance: s.attendance_percentage || 100, performanceScore: 100, cgpa: s.cgpa, bloodGroup: s.blood_group, fatherName: s.parent_names, guardianContact: s.parent_phone_numbers, permanentAddress: s.address, currentAddress: s.address, roomNumber: s.room_number, busNumber: s.bus_number })));
@@ -51,6 +56,8 @@ export const useAppData = () => {
         if (ssub) setStudentSubjects(ssub.map((s: any) => ({ ...s, id: s.id, studentId: s.student_id, subjectId: s.subject_id, isArrear: s.is_arrear, noDueStatus: s.no_due_status, subjectName: s.subject_name })));
         if (gpass) setGatePassRequests(gpass.map((g: any) => ({ ...g, id: g.request_id, studentId: g.student_roll_number, studentName: g.students?.full_name || 'Unknown', type: g.request_type, hodApproval: g.hod_approval, wardenApproval: g.warden_approval, status: g.status, reason: g.reason, date: g.date, department: g.students?.departments?.department_code, collegeClass: g.students?.year, section: g.students?.section, targetRole: g.target_role, facultyId: g.faculty_id })));
         if (depts) setDepartments(depts.map((d: any) => ({ id: d.id, departmentName: d.department_name, departmentCode: d.department_code, saturdayMapping: d.saturday_mapping })));
+        if (st_subs) setSubmissions(st_subs.map((s: any) => ({ id: s.id, studentId: s.student_id, title: s.title, type: s.type, date: s.date, fileName: s.file_name, link: s.link, description: s.description })));
+        if (fac_subs) setFacultySubmissions(fac_subs.map((s: any) => ({ id: s.id, facultyId: s.faculty_id, title: s.title, type: s.type, date: s.date, fileName: s.file_name, link: s.link, description: s.description })));
         
         try {
           const pending = await fetchPendingRegistrations();
@@ -75,6 +82,7 @@ export const useAppData = () => {
     gatePassRequests, setGatePassRequests,
     departments, setDepartments,
     submissions, setSubmissions,
+    facultySubmissions, setFacultySubmissions,
     messages, setMessages,
     studentSubjects, setStudentSubjects,
     hallTicketRequests, setHallTicketRequests,
